@@ -8,6 +8,7 @@ extends CanvasLayer
 signal resume_requested()
 signal restart_requested()
 signal title_requested()
+signal quit_requested()
 
 @export_range(0.05, 0.5, 0.05) var open_input_guard_seconds: float = 0.16
 
@@ -18,6 +19,7 @@ signal title_requested()
 @onready var sens_reset_button: Button = $Root/CenterContainer/PausePanel/Margin/VBox/SensitivityPanel/Margin/VBox/HeaderRow/ResetSensButton
 @onready var restart_button: Button = $Root/CenterContainer/PausePanel/Margin/VBox/RestartButton
 @onready var title_button: Button = $Root/CenterContainer/PausePanel/Margin/VBox/TitleButton
+@onready var quit_button: Button = $Root/CenterContainer/PausePanel/Margin/VBox/QuitButton
 @onready var status_toast_label: Label = $Root/CenterContainer/PausePanel/Margin/VBox/StatusToastLabel
 
 @onready var admin_overlay: ColorRect = $Root/AdminResetOverlay
@@ -42,6 +44,7 @@ func _ready() -> void:
 	resume_button.pressed.connect(_on_resume_pressed)
 	restart_button.pressed.connect(_on_restart_pressed)
 	title_button.pressed.connect(_on_title_pressed)
+	quit_button.pressed.connect(_on_quit_pressed)
 	sens_slider.value_changed.connect(_on_sensitivity_slider_changed)
 	sens_reset_button.pressed.connect(_on_reset_sensitivity_pressed)
 
@@ -49,11 +52,11 @@ func _ready() -> void:
 	reseed_demo_button.pressed.connect(_on_reseed_demo_pressed)
 	cancel_reset_button.pressed.connect(_close_admin_dialog)
 
-	for ctrl: Control in [resume_button, sens_slider, restart_button, title_button, wipe_empty_button, reseed_demo_button, cancel_reset_button]:
+	for ctrl: Control in [resume_button, sens_slider, restart_button, title_button, quit_button, wipe_empty_button, reseed_demo_button, cancel_reset_button]:
 		ctrl.focus_entered.connect(_on_control_focused)
 
 	# Explicit clean vertical Gamepad focus loop
-	resume_button.focus_neighbor_top = resume_button.get_path_to(title_button)
+	resume_button.focus_neighbor_top = resume_button.get_path_to(quit_button)
 	resume_button.focus_neighbor_bottom = resume_button.get_path_to(sens_slider)
 
 	sens_slider.focus_neighbor_top = sens_slider.get_path_to(resume_button)
@@ -63,7 +66,10 @@ func _ready() -> void:
 	restart_button.focus_neighbor_bottom = restart_button.get_path_to(title_button)
 
 	title_button.focus_neighbor_top = title_button.get_path_to(restart_button)
-	title_button.focus_neighbor_bottom = title_button.get_path_to(resume_button)
+	title_button.focus_neighbor_bottom = title_button.get_path_to(quit_button)
+
+	quit_button.focus_neighbor_top = quit_button.get_path_to(title_button)
+	quit_button.focus_neighbor_bottom = quit_button.get_path_to(resume_button)
 
 	# Admin confirmation modal focus loop
 	cancel_reset_button.focus_neighbor_top = cancel_reset_button.get_path_to(reseed_demo_button)
@@ -200,6 +206,7 @@ func _close_admin_dialog() -> void:
 
 func _on_wipe_empty_pressed() -> void:
 	LeaderboardManager.clear_and_reseed_leaderboard(false)
+	GameState.sync_leaderboard_snapshot_after_admin_reset()
 	admin_overlay.visible = false
 	_focus_control(resume_button)
 	Events.ui_sfx_requested.emit(&"confirm")
@@ -208,6 +215,7 @@ func _on_wipe_empty_pressed() -> void:
 
 func _on_reseed_demo_pressed() -> void:
 	LeaderboardManager.clear_and_reseed_leaderboard(true)
+	GameState.sync_leaderboard_snapshot_after_admin_reset()
 	admin_overlay.visible = false
 	_focus_control(resume_button)
 	Events.ui_sfx_requested.emit(&"confirm")
@@ -256,3 +264,10 @@ func _on_title_pressed() -> void:
 		return
 	Events.ui_sfx_requested.emit(&"back")
 	title_requested.emit()
+
+
+func _on_quit_pressed() -> void:
+	if not visible or is_admin_dialog_open():
+		return
+	Events.ui_sfx_requested.emit(&"back")
+	quit_requested.emit()

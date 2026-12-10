@@ -229,7 +229,7 @@ func apply_hit(
 
 	# Knockback push + brief stagger flinch
 	var push_dir: Vector3 = -hit_normal
-	if _target_player != null:
+	if _target_player != null and is_instance_valid(_target_player):
 		var from_player: Vector3 = global_position - _target_player.global_position
 		from_player.y = 0.0
 		if from_player.length_squared() > 0.001:

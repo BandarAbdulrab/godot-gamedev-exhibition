@@ -251,7 +251,7 @@ func _process(delta: float) -> void:
 	var fps: int = Engine.get_frames_per_second()
 	var mode_str: String = "GAMEPAD" if _is_gamepad else "MOUSE + KB"
 	var assist_str: String = "HEAD LOCK" if _is_head_aligned else ("TARGET LOCK" if _has_assist_target else "READY")
-	var header_line: String = "BREACHPOINT: SAIZU — CALIBRATION RANGE"
+	var header_line: String = "BREACHPOINT: SAIZU — CALIBRATION RANGE" if get_parent() != null and get_parent().name == "TestRange" else "BREACHPOINT: SAIZU — SECTOR LOCKDOWN"
 	if _wave_active:
 		var boss_tag: String = " [BOSS]" if _wave_is_boss else ""
 		if _wave_is_intermission:
@@ -424,6 +424,12 @@ func _update_slot_label() -> void:
 func _spawn_score_popup(points: int, label_text: String, is_special: bool) -> void:
 	if not is_inside_tree() or score_popup_layer == null:
 		return
+
+	# Cap concurrent floating score popups during intense Wave 8+ multi-kills
+	while score_popup_layer.get_child_count() >= 24:
+		var oldest_popup: Node = score_popup_layer.get_child(0)
+		score_popup_layer.remove_child(oldest_popup)
+		oldest_popup.queue_free()
 
 	var lbl: Label = Label.new()
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE

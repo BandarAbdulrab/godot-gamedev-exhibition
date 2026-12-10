@@ -64,6 +64,11 @@ var _bob_phase: float = 0.0
 var _was_ads_reported: bool = false
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
+const MAX_ACTIVE_IMPACT_MARKS: int = 36
+var _shared_tracer_mesh: CylinderMesh = null
+var _shared_impact_mesh: SphereMesh = null
+var _active_impact_marks: Array[MeshInstance3D] = []
+
 
 func _ready() -> void:
 	_rng.randomize()
@@ -77,10 +82,30 @@ func _ready() -> void:
 	if muzzle_flash_mesh != null:
 		muzzle_flash_mesh.visible = false
 
+	_init_shared_fx_meshes()
 	_build_weapon_models()
 	if weapons.size() > 0:
 		equip_weapon(clampi(starting_weapon_index, 0, weapons.size() - 1), true)
 		call_deferred("_emit_current_weapon_state")
+
+
+func _exit_tree() -> void:
+	_active_impact_marks.clear()
+
+
+func _init_shared_fx_meshes() -> void:
+	_shared_tracer_mesh = CylinderMesh.new()
+	_shared_tracer_mesh.top_radius = 0.004
+	_shared_tracer_mesh.bottom_radius = 0.004
+	_shared_tracer_mesh.height = 1.0
+	_shared_tracer_mesh.radial_segments = 4
+	_shared_tracer_mesh.rings = 1
+
+	_shared_impact_mesh = SphereMesh.new()
+	_shared_impact_mesh.radius = 0.03
+	_shared_impact_mesh.height = 0.06
+	_shared_impact_mesh.radial_segments = 6
+	_shared_impact_mesh.rings = 3
 
 
 func _process(delta: float) -> void:
@@ -631,29 +656,23 @@ func _update_crosshair_spread(delta: float) -> void:
 
 func _spawn_tracer(start_pos: Vector3, end_pos: Vector3) -> void:
 	var dist: float = start_pos.distance_to(end_pos)
-	if dist < 0.6:
+	if dist < 0.6 or _shared_tracer_mesh == null:
+		return
+
+	var scene_root: Node = _player.get_parent() if (_player != null and _player.get_parent() != null) else get_tree().current_scene
+	if scene_root == null:
 		return
 
 	var tracer: MeshInstance3D = MeshInstance3D.new()
-	var mesh: CylinderMesh = CylinderMesh.new()
-	mesh.top_radius = 0.004
-	mesh.bottom_radius = 0.004
-	mesh.height = minf(dist, 28.0)
-	mesh.radial_segments = 4
-	mesh.rings = 1
+	tracer.mesh = _shared_tracer_mesh
+	tracer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = Color(1.0, 0.88, 0.55, 0.8)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mesh.material = mat
-	tracer.mesh = mesh
-	tracer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tracer.set_surface_override_material(0, mat)
 
-	var scene_root: Node = _player.get_parent() if (_player != null and _player.get_parent() != null) else get_tree().current_scene
-	if scene_root == null:
-		tracer.free()
-		return
 	scene_root.add_child(tracer)
 
 	var mid: Vector3 = start_pos.lerp(end_pos, 0.5)
@@ -664,6 +683,7 @@ func _spawn_tracer(start_pos: Vector3, end_pos: Vector3) -> void:
 	else:
 		tracer.look_at(end_pos, Vector3.UP)
 	tracer.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+	tracer.scale = Vector3(1.0, minf(dist, 28.0), 1.0)
 
 	var tween: Tween = tracer.create_tween()
 	tween.tween_property(mat, "albedo_color:a", 0.0, 0.06)
@@ -671,16 +691,24 @@ func _spawn_tracer(start_pos: Vector3, end_pos: Vector3) -> void:
 
 
 func _spawn_world_impact(hit_pos: Vector3, hit_normal: Vector3) -> void:
+	if _shared_impact_mesh == null:
+		return
 	var scene_root: Node = _player.get_parent() if (_player != null and _player.get_parent() != null) else get_tree().current_scene
 	if scene_root == null:
 		return
 
+	# Prune freed entries and cap concurrent impact marks for 6-hour Wave 8+ stability
+	for i: int in range(_active_impact_marks.size() - 1, -1, -1):
+		if not is_instance_valid(_active_impact_marks[i]):
+			_active_impact_marks.remove_at(i)
+	while _active_impact_marks.size() >= MAX_ACTIVE_IMPACT_MARKS:
+		var oldest: MeshInstance3D = _active_impact_marks.pop_front() as MeshInstance3D
+		if is_instance_valid(oldest):
+			oldest.queue_free()
+
 	var mark: MeshInstance3D = MeshInstance3D.new()
-	var sphere: SphereMesh = SphereMesh.new()
-	sphere.radius = 0.03
-	sphere.height = 0.06
-	sphere.radial_segments = 6
-	sphere.rings = 3
+	mark.mesh = _shared_impact_mesh
+	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.albedo_color = Color(0.15, 0.14, 0.14, 0.95)
@@ -688,12 +716,11 @@ func _spawn_world_impact(hit_pos: Vector3, hit_normal: Vector3) -> void:
 	mat.emission = Color(1.0, 0.65, 0.25)
 	mat.emission_energy_multiplier = 2.0
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sphere.material = mat
-	mark.mesh = sphere
-	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mark.set_surface_override_material(0, mat)
 
 	scene_root.add_child(mark)
 	mark.global_position = hit_pos + hit_normal * 0.01
+	_active_impact_marks.append(mark)
 
 	# Cool down glow quickly, then fade out and free (zero memory leak!)
 	var tween: Tween = mark.create_tween()

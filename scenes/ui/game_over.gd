@@ -62,6 +62,8 @@ var _stick_was_y: int = 0
 var _stick_was_x: int = 0
 var _suppress_focus_sfx: bool = false
 var _banner_style: StyleBoxFlat = null
+var _slot_active_style: StyleBoxFlat = null
+var _slot_idle_style: StyleBoxFlat = null
 var _pulse_time: float = 0.0
 var _highlight_entry_id: String = ""
 
@@ -209,14 +211,30 @@ func _input(event: InputEvent) -> void:
 		return
 
 	if _input_guard_timer > 0.0:
-		# Swallow stray jump/fire presses right after dying so the screen isn't accidentally skipped
-		if event.is_action_pressed("ui_accept") or event.is_action_pressed("jump"):
+		# Swallow stray jump/fire/start/back presses right after dying so Name Entry isn't accidentally skipped
+		if event.is_action_pressed("ui_accept") or event.is_action_pressed("jump") or event.is_action_pressed("ui_cancel"):
 			get_viewport().set_input_as_handled()
+		elif event is InputEventJoypadButton:
+			var jb_guard: InputEventJoypadButton = event as InputEventJoypadButton
+			if jb_guard.pressed and jb_guard.button_index in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_START]:
+				get_viewport().set_input_as_handled()
 		return
 
 	if _is_name_entry_active:
 		_handle_name_entry_input(event)
 		return
+
+	# Post-submit / non-qualifier: recover focus safely if focus was ever lost (prevents booth soft-lock)
+	if get_viewport().gui_get_focus_owner() == null:
+		if event.is_action_pressed("ui_accept"):
+			_focus_play_again()
+			get_viewport().set_input_as_handled()
+			_on_play_again_pressed()
+			return
+		if event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
+			_focus_play_again()
+			get_viewport().set_input_as_handled()
+			return
 
 	# Post-submit / non-qualifier quick Start shortcut -> instant Play Again
 	if event is InputEventJoypadButton:
@@ -395,6 +413,18 @@ func _build_arcade_slots() -> void:
 	_slot_up_labels.clear()
 	_slot_down_labels.clear()
 
+	_slot_active_style = StyleBoxFlat.new()
+	_slot_active_style.set_corner_radius_all(6)
+	_slot_active_style.bg_color = Color(0.08, 0.28, 0.32, 0.96)
+	_slot_active_style.border_color = Color(0.32, 1.0, 0.88, 1.0)
+	_slot_active_style.set_border_width_all(3)
+
+	_slot_idle_style = StyleBoxFlat.new()
+	_slot_idle_style.set_corner_radius_all(6)
+	_slot_idle_style.bg_color = Color(0.05, 0.08, 0.14, 0.9)
+	_slot_idle_style.border_color = Color(0.28, 0.44, 0.6, 0.6)
+	_slot_idle_style.set_border_width_all(1)
+
 	if slots_row == null:
 		return
 	for child: Node in slots_row.get_children():
@@ -528,22 +558,15 @@ func _refresh_slot_visuals() -> void:
 		var btn: Button = _slot_buttons[i]
 		btn.text = "_" if ch == " " else ch
 
-		var style: StyleBoxFlat = StyleBoxFlat.new()
-		style.set_corner_radius_all(6)
-		if is_active:
-			style.bg_color = Color(0.08, 0.28, 0.32, 0.96)
-			style.border_color = Color(0.32, 1.0, 0.88, 1.0)
-			style.set_border_width_all(3)
-			btn.add_theme_color_override("font_color", Color(1.0, 0.96, 0.52, 1.0))
-		else:
-			style.bg_color = Color(0.05, 0.08, 0.14, 0.9)
-			style.border_color = Color(0.28, 0.44, 0.6, 0.6)
-			style.set_border_width_all(1)
-			btn.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0, 0.94))
-
-		btn.add_theme_stylebox_override("normal", style)
-		btn.add_theme_stylebox_override("hover", style)
-		btn.add_theme_stylebox_override("pressed", style)
+		var style: StyleBoxFlat = _slot_active_style if is_active else _slot_idle_style
+		btn.add_theme_color_override(
+			"font_color",
+			Color(1.0, 0.96, 0.52, 1.0) if is_active else Color(0.92, 0.96, 1.0, 0.94)
+		)
+		if style != null:
+			btn.add_theme_stylebox_override("normal", style)
+			btn.add_theme_stylebox_override("hover", style)
+			btn.add_theme_stylebox_override("pressed", style)
 
 		_slot_up_labels[i].modulate.a = 1.0 if is_active else 0.15
 		_slot_down_labels[i].modulate.a = 1.0 if is_active else 0.15
@@ -561,19 +584,27 @@ func _submit_current_callsign() -> void:
 		chosen_name, _run_score, _run_wave, _run_headshots, _run_kills
 	)
 	_highlight_entry_id = LeaderboardManager.get_last_submitted_entry_id()
+	var saved_entries: Array[Dictionary] = LeaderboardManager.get_top_entries()
+	var display_name: String = chosen_name
+	for entry: Dictionary in saved_entries:
+		if not _highlight_entry_id.is_empty() and str(entry.get("id", "")) == _highlight_entry_id:
+			display_name = str(entry.get("name", display_name))
+			break
+	if display_name.is_empty():
+		display_name = "AGENT"
 
 	name_entry_panel.visible = false
 	submitted_status_label.visible = true
 	if placed_rank == 1:
 		submitted_status_label.text = "★  SAVED AS #1 ON THE BOARD — %s (%d PTS)  ★" % [
-			chosen_name if not chosen_name.is_empty() else "AGENT",
+			display_name,
 			_run_score,
 		]
 		submitted_status_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.34, 1.0))
 	elif placed_rank > 0:
 		submitted_status_label.text = "✓  RECORDED AT RANK #%d — %s (%d PTS)" % [
 			placed_rank,
-			chosen_name if not chosen_name.is_empty() else "AGENT",
+			display_name,
 			_run_score,
 		]
 		submitted_status_label.add_theme_color_override("font_color", Color(0.36, 1.0, 0.78, 1.0))
@@ -582,7 +613,7 @@ func _submit_current_callsign() -> void:
 
 	Events.ui_sfx_requested.emit(&"confirm")
 	_set_post_submit_actions_enabled(true)
-	_refresh_leaderboard(LeaderboardManager.get_top_entries())
+	_refresh_leaderboard(saved_entries)
 	_focus_play_again()
 
 

@@ -372,6 +372,7 @@ func _connect_ui_signals() -> void:
 	if title_screen != null:
 		title_screen.play_requested.connect(_start_arena_run)
 		title_screen.range_requested.connect(_start_calibration_range)
+		title_screen.quit_requested.connect(_quit_game)
 	if game_over_screen != null:
 		game_over_screen.play_again_requested.connect(_start_arena_run)
 		game_over_screen.title_requested.connect(_enter_title_attract)
@@ -379,6 +380,13 @@ func _connect_ui_signals() -> void:
 		pause_menu.resume_requested.connect(_resume_from_pause)
 		pause_menu.restart_requested.connect(_on_pause_restart_requested)
 		pause_menu.title_requested.connect(_enter_title_attract)
+		pause_menu.quit_requested.connect(_quit_game)
+
+
+func _quit_game() -> void:
+	get_tree().paused = false
+	_clear_world()
+	get_tree().quit()
 
 
 func _on_pause_restart_requested() -> void:

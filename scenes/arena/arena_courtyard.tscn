@@ -2155,21 +2155,18 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 11.5, 0, 21)
 [node name="Anchor_OverclockPerk" type="Marker3D" parent="TerminalAnchors" unique_id=1355172528]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.5, 0, -21)
 
-[node name="Terminals" type="Node3D" parent="."]
+[node name="Terminals" type="Node3D" parent="." unique_id=527259098]
 
-[node name="Terminal_WeaponWallBuy" parent="Terminals" instance=ExtResource("20_terminal_base")]
+[node name="Terminal_WeaponWallBuy" parent="Terminals" unique_id=2006778235 instance=ExtResource("20_terminal_base")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.5, 0, -21)
-terminal_mode = 0
-terminal_title = "ARMORY WALL-BUY"
-accent_color = Color(0.18, 0.86, 1, 1)
 
-[node name="Terminal_AmmoCrate" parent="Terminals" instance=ExtResource("20_terminal_base")]
+[node name="Terminal_AmmoCrate" parent="Terminals" unique_id=2140626539 instance=ExtResource("20_terminal_base")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 11.5, 0, 21)
 terminal_mode = 1
 terminal_title = "AMMO RESUPPLY"
 accent_color = Color(1, 0.74, 0.24, 1)
 
-[node name="Terminal_OverclockPerk" parent="Terminals" instance=ExtResource("20_terminal_base")]
+[node name="Terminal_OverclockPerk" parent="Terminals" unique_id=1443939206 instance=ExtResource("20_terminal_base")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.5, 0, -21)
 terminal_mode = 2
 terminal_title = "OVERCLOCK PERKS"

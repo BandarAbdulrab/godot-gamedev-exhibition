@@ -6,6 +6,7 @@ extends CanvasLayer
 
 signal play_requested()
 signal range_requested()
+signal quit_requested()
 
 @export_group("Exhibition Polish")
 @export_range(0.05, 0.8, 0.05) var open_input_guard_seconds: float = 0.25
@@ -14,6 +15,7 @@ signal range_requested()
 @onready var root_control: Control = $Root
 @onready var play_button: Button = $Root/MainMargin/MainHBox/LeftColumn/ActionButtons/PlayButton
 @onready var range_button: Button = $Root/MainMargin/MainHBox/LeftColumn/ActionButtons/RangeButton
+@onready var quit_button: Button = $Root/MainMargin/MainHBox/LeftColumn/ActionButtons/QuitButton
 @onready var leaderboard_rows: VBoxContainer = $Root/MainMargin/MainHBox/RightColumn/LeaderboardCard/CardMargin/CardVBox/RowsContainer
 @onready var empty_board_label: Label = $Root/MainMargin/MainHBox/RightColumn/LeaderboardCard/CardMargin/CardVBox/EmptyBoardLabel
 @onready var controller_guide_label: Label = $Root/FooterBar/FooterMargin/FooterHBox/ControllerGuideLabel
@@ -39,7 +41,18 @@ func _ready() -> void:
 		range_button.pressed.connect(_on_range_pressed)
 		range_button.focus_entered.connect(_on_button_focused)
 
-	if play_button != null and range_button != null:
+	if quit_button != null:
+		quit_button.pressed.connect(_on_quit_pressed)
+		quit_button.focus_entered.connect(_on_button_focused)
+
+	if play_button != null and range_button != null and quit_button != null:
+		play_button.focus_neighbor_top = play_button.get_path_to(quit_button)
+		play_button.focus_neighbor_bottom = play_button.get_path_to(range_button)
+		range_button.focus_neighbor_top = range_button.get_path_to(play_button)
+		range_button.focus_neighbor_bottom = range_button.get_path_to(quit_button)
+		quit_button.focus_neighbor_top = quit_button.get_path_to(range_button)
+		quit_button.focus_neighbor_bottom = quit_button.get_path_to(play_button)
+	elif play_button != null and range_button != null:
 		play_button.focus_neighbor_bottom = play_button.get_path_to(range_button)
 		play_button.focus_neighbor_top = play_button.get_path_to(range_button)
 		range_button.focus_neighbor_top = range_button.get_path_to(play_button)
@@ -135,6 +148,13 @@ func _on_range_pressed() -> void:
 		return
 	Events.ui_sfx_requested.emit(&"confirm")
 	range_requested.emit()
+
+
+func _on_quit_pressed() -> void:
+	if not visible or _input_guard_timer > 0.0:
+		return
+	Events.ui_sfx_requested.emit(&"back")
+	quit_requested.emit()
 
 
 func _on_leaderboard_updated(entries: Array[Dictionary]) -> void:

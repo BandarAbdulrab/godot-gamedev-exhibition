@@ -135,7 +135,7 @@ func _update_hp_label() -> void:
 
 
 func _spawn_damage_popup(damage: float, is_headshot: bool, world_pos: Vector3) -> void:
-	var scene_root: Node = get_tree().current_scene
+	var scene_root: Node = get_parent() if get_parent() != null else get_tree().current_scene
 	if scene_root == null:
 		return
 

@@ -189,6 +189,10 @@ func load_leaderboard() -> void:
 
 
 func save_leaderboard() -> void:
+	var user_dir_abs: String = ProjectSettings.globalize_path("user://")
+	if not user_dir_abs.is_empty():
+		DirAccess.make_dir_recursive_absolute(user_dir_abs)
+
 	var payload: Dictionary = {
 		"version": 1,
 		"guest_counter": _guest_counter,
@@ -197,7 +201,7 @@ func save_leaderboard() -> void:
 	var json_text: String = JSON.stringify(payload, "\t")
 	var file: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
-		push_warning("LeaderboardManager: Failed to write %s." % SAVE_PATH)
+		push_warning("LeaderboardManager: Failed to write %s (error %d)." % [SAVE_PATH, FileAccess.get_open_error()])
 		return
 	file.store_string(json_text)
 	file.close()

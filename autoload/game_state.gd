@@ -50,6 +50,7 @@ var _last_interact_consumed_frame: int = -1
 var _run_board_snapshot: Array[Dictionary] = []
 var _best_announced_rank: int = 99
 var _announced_empty_board_record: bool = false
+var _screenshot_counter: int = 0
 
 
 func _ready() -> void:
@@ -72,13 +73,24 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventJoypadButton:
+	if event is InputEventKey:
+		var key_ev: InputEventKey = event as InputEventKey
+		if key_ev.keycode == KEY_F12:
+			if key_ev.pressed and not key_ev.echo:
+				get_viewport().set_input_as_handled()
+				call_deferred("capture_pamphlet_screenshot")
+			return
+		# Staff hotkeys (F9 Admin, F11 Fullscreen) should never flip visitor Gamepad HUD hints to KBM
+		if key_ev.keycode == KEY_F11 or key_ev.keycode == KEY_F9:
+			return
+		_set_input_device(false)
+	elif event is InputEventJoypadButton:
 		_set_input_device(true)
 	elif event is InputEventJoypadMotion:
 		var joy_motion: InputEventJoypadMotion = event as InputEventJoypadMotion
 		if absf(joy_motion.axis_value) > 0.22:
 			_set_input_device(true)
-	elif event is InputEventKey or event is InputEventMouseButton:
+	elif event is InputEventMouseButton:
 		_set_input_device(false)
 	elif event is InputEventMouseMotion:
 		var mouse_motion: InputEventMouseMotion = event as InputEventMouseMotion
@@ -316,6 +328,45 @@ func _ensure_joy_button_in_action(action_name: StringName, button_idx: JoyButton
 	var ev: InputEventJoypadButton = InputEventJoypadButton.new()
 	ev.button_index = button_idx
 	InputMap.action_add_event(action_name, ev)
+
+
+func sync_leaderboard_snapshot_after_admin_reset() -> void:
+	_best_announced_rank = 99
+	_announced_empty_board_record = false
+	_capture_leaderboard_snapshot()
+
+
+func capture_pamphlet_screenshot() -> String:
+	## Zero-overhead F12 lossless PNG capture helper for Day 6-7 pamphlet screenshots.
+	## Saves to `docs/screenshots/` in the Godot Editor, or `user://screenshots/` in exported `.exe`.
+	var viewport: Viewport = get_viewport()
+	if viewport == null or viewport.get_texture() == null:
+		return ""
+
+	var img: Image = viewport.get_texture().get_image()
+	if img == null or img.is_empty():
+		return ""
+
+	var target_dir_virtual: String = "res://docs/screenshots" if OS.has_feature("editor") else "user://screenshots"
+	var target_dir_abs: String = ProjectSettings.globalize_path(target_dir_virtual)
+	var mk_err: Error = DirAccess.make_dir_recursive_absolute(target_dir_abs)
+	if mk_err != OK and mk_err != ERR_ALREADY_EXISTS:
+		push_warning("GameState: Could not create screenshot folder %s (error %d)." % [target_dir_abs, mk_err])
+		return ""
+
+	_screenshot_counter += 1
+	var stamp: String = Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
+	var filename: String = "saizu_%s_%02d.png" % [stamp, _screenshot_counter]
+	var full_path: String = target_dir_abs.path_join(filename)
+
+	var save_err: Error = img.save_png(full_path)
+	if save_err != OK:
+		push_warning("GameState: Failed to save screenshot %s (error %d)." % [full_path, save_err])
+		return ""
+
+	print("BREACHPOINT: SAIZU — Saved %dx%d screenshot -> %s" % [img.get_width(), img.get_height(), full_path])
+	Events.ui_sfx_requested.emit(&"focus")
+	return full_path
 
 
 func _capture_leaderboard_snapshot() -> void:

@@ -263,6 +263,20 @@ theme_override_styles/hover = SubResource("StyleBoxFlat_secondary_focus")
 theme_override_styles/focus = SubResource("StyleBoxFlat_secondary_focus")
 text = "CALIBRATION RANGE  (WARM-UP)"
 
+[node name="QuitButton" type="Button" parent="Root/MainMargin/MainHBox/LeftColumn/ActionButtons"]
+custom_minimum_size = Vector2(300, 46)
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_colors/font_color = Color(0.95, 0.62, 0.58, 0.92)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 0.86, 0.84, 1)
+theme_override_font_sizes/font_size = 17
+theme_override_styles/normal = SubResource("StyleBoxFlat_secondary_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_secondary_focus")
+theme_override_styles/hover = SubResource("StyleBoxFlat_secondary_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_secondary_focus")
+text = "✕   QUIT GAME"
+
 [node name="RightColumn" type="VBoxContainer" parent="Root/MainMargin/MainHBox"]
 layout_mode = 2
 size_flags_horizontal = 3

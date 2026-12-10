@@ -66,6 +66,8 @@ func _ready() -> void:
 	if auto_start:
 		current_wave = maxi(starting_wave - 1, 0)
 		_begin_intermission(initial_start_delay)
+		# Re-broadcast once all sibling nodes (including HUD) finish _ready() so Wave 1 shows on Frame 1
+		call_deferred("_broadcast_wave_status")
 
 
 func _exit_tree() -> void:
@@ -298,6 +300,8 @@ func _on_enemy_died(enemy: EnemyBase, _is_headshot: bool) -> void:
 
 
 func _on_enemy_tree_exited(enemy: EnemyBase) -> void:
+	if not is_inside_tree():
+		return
 	if _active_enemies.has(enemy):
 		_active_enemies.erase(enemy)
 		_broadcast_wave_status()
@@ -315,6 +319,8 @@ func _prune_invalid_enemies() -> void:
 
 
 func _broadcast_wave_status() -> void:
+	if not is_inside_tree():
+		return
 	var display_wave: int = (current_wave + 1) if is_intermission else current_wave
 	Events.wave_status_updated.emit(
 		display_wave,
@@ -380,6 +386,8 @@ func _find_player() -> void:
 
 
 func _prewarm_animation_caches() -> void:
+	if not is_inside_tree():
+		return
 	for scene: PackedScene in [regular_enemy_scene, brute_enemy_scene]:
 		if scene == null:
 			continue

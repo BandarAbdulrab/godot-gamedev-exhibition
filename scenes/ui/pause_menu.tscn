@@ -286,6 +286,19 @@ theme_override_styles/hover = SubResource("StyleBoxFlat_secondary_focus")
 theme_override_styles/focus = SubResource("StyleBoxFlat_secondary_focus")
 text = "RETURN TO TITLE SCREEN"
 
+[node name="QuitButton" type="Button" parent="Root/CenterContainer/PausePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.86, 0.96)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 19
+theme_override_styles/normal = SubResource("StyleBoxFlat_danger_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_danger_focus")
+theme_override_styles/hover = SubResource("StyleBoxFlat_danger_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_danger_focus")
+text = "✕   QUIT GAME"
+
 [node name="StatusToastLabel" type="Label" parent="Root/CenterContainer/PausePanel/Margin/VBox"]
 visible = false
 layout_mode = 2
