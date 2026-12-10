@@ -1,0 +1,88 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://scenes/player/player.gd" id="1_player"]
+[ext_resource type="Script" path="res://scenes/player/aim_assist.gd" id="2_aim_assist"]
+[ext_resource type="Script" path="res://scenes/player/weapon_manager.gd" id="3_weapon_mgr"]
+[ext_resource type="Resource" path="res://resources/weapons/weapon_pistol.tres" id="4_pistol"]
+[ext_resource type="Resource" path="res://resources/weapons/weapon_rifle.tres" id="5_rifle"]
+[ext_resource type="Resource" path="res://resources/weapons/weapon_shotgun.tres" id="6_shotgun"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/hitmarker.mp3" id="7_hitmarker"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/headshot_impact.mp3" id="8_hs_impact"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/headshot_ding.mp3" id="9_hs_ding"]
+[ext_resource type="Script" path="res://scripts/weapons/weapon_data.gd" id="10_wdata"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
+radius = 0.38
+height = 1.8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_muzzle"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(1, 0.85, 0.45, 0.92)
+billboard_mode = 3
+
+[sub_resource type="SphereMesh" id="SphereMesh_muzzle"]
+material = SubResource("StandardMaterial3D_muzzle")
+radius = 0.045
+height = 0.09
+radial_segments = 8
+rings = 4
+
+[node name="Player" type="CharacterBody3D"]
+collision_layer = 2
+collision_mask = 1
+script = ExtResource("1_player")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_player")
+
+[node name="AimAssist" type="Node" parent="."]
+script = ExtResource("2_aim_assist")
+
+[node name="Head" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.62, 0)
+
+[node name="Camera3D" type="Camera3D" parent="Head"]
+current = true
+fov = 75.0
+near = 0.03
+far = 250.0
+
+[node name="WeaponRig" type="Node3D" parent="Head/Camera3D"]
+script = ExtResource("3_weapon_mgr")
+weapons = Array[ExtResource("10_wdata")]([ExtResource("4_pistol"), ExtResource("5_rifle"), ExtResource("6_shotgun")])
+hitmarker_sfx = ExtResource("7_hitmarker")
+headshot_impact_sfx = ExtResource("8_hs_impact")
+headshot_ding_sfx = ExtResource("9_hs_ding")
+
+[node name="WeaponPivot" type="Node3D" parent="Head/Camera3D/WeaponRig"]
+
+[node name="MuzzleLight" type="OmniLight3D" parent="Head/Camera3D/WeaponRig/WeaponPivot"]
+visible = false
+light_color = Color(1, 0.78, 0.42, 1)
+light_energy = 0.0
+omni_range = 6.5
+
+[node name="MuzzleFlashMesh" type="MeshInstance3D" parent="Head/Camera3D/WeaponRig/WeaponPivot/MuzzleLight"]
+visible = false
+cast_shadow = 0
+mesh = SubResource("SphereMesh_muzzle")
+
+[node name="SfxFire" type="AudioStreamPlayer" parent="Head/Camera3D/WeaponRig"]
+max_polyphony = 4
+
+[node name="SfxReload" type="AudioStreamPlayer" parent="Head/Camera3D/WeaponRig"]
+volume_db = -2.0
+
+[node name="SfxHitmarker" type="AudioStreamPlayer" parent="Head/Camera3D/WeaponRig"]
+volume_db = -2.0
+max_polyphony = 4
+
+[node name="SfxHeadshotImpact" type="AudioStreamPlayer" parent="Head/Camera3D/WeaponRig"]
+volume_db = -1.5
+max_polyphony = 4
+
+[node name="SfxHeadshotDing" type="AudioStreamPlayer" parent="Head/Camera3D/WeaponRig"]
+volume_db = 0.0
+max_polyphony = 4
