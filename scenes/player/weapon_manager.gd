@@ -650,7 +650,7 @@ func _spawn_tracer(start_pos: Vector3, end_pos: Vector3) -> void:
 	tracer.mesh = mesh
 	tracer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	var scene_root: Node = get_tree().current_scene
+	var scene_root: Node = _player.get_parent() if (_player != null and _player.get_parent() != null) else get_tree().current_scene
 	if scene_root == null:
 		tracer.free()
 		return
@@ -671,7 +671,7 @@ func _spawn_tracer(start_pos: Vector3, end_pos: Vector3) -> void:
 
 
 func _spawn_world_impact(hit_pos: Vector3, hit_normal: Vector3) -> void:
-	var scene_root: Node = get_tree().current_scene
+	var scene_root: Node = _player.get_parent() if (_player != null and _player.get_parent() != null) else get_tree().current_scene
 	if scene_root == null:
 		return
 

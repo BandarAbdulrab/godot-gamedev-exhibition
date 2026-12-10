@@ -1,0 +1,387 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scenes/ui/pause_menu.gd" id="1_pause_script"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pause_panel"]
+bg_color = Color(0.04, 0.06, 0.1, 0.94)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.24, 0.84, 0.96, 0.82)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sens_box"]
+bg_color = Color(0.06, 0.09, 0.16, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.26, 0.56, 0.74, 0.65)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_normal"]
+bg_color = Color(0.06, 0.26, 0.27, 0.94)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.24, 0.92, 0.84, 0.88)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 20.0
+content_margin_top = 14.0
+content_margin_right = 20.0
+content_margin_bottom = 14.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_focus"]
+bg_color = Color(0.1, 0.4, 0.4, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.42, 1, 0.9, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 20.0
+content_margin_top = 14.0
+content_margin_right = 20.0
+content_margin_bottom = 14.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_secondary_normal"]
+bg_color = Color(0.06, 0.09, 0.15, 0.88)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.4, 0.58, 0.78, 0.62)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 18.0
+content_margin_top = 13.0
+content_margin_right = 18.0
+content_margin_bottom = 13.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_secondary_focus"]
+bg_color = Color(0.11, 0.2, 0.32, 0.98)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.36, 0.9, 1, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 18.0
+content_margin_top = 13.0
+content_margin_right = 18.0
+content_margin_bottom = 13.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_admin_panel"]
+bg_color = Color(0.08, 0.04, 0.05, 0.97)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 0.34, 0.26, 0.95)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_danger_normal"]
+bg_color = Color(0.28, 0.06, 0.06, 0.94)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.34, 0.28, 0.85)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 18.0
+content_margin_top = 13.0
+content_margin_right = 18.0
+content_margin_bottom = 13.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_danger_focus"]
+bg_color = Color(0.44, 0.1, 0.09, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 0.56, 0.44, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 18.0
+content_margin_top = 13.0
+content_margin_right = 18.0
+content_margin_bottom = 13.0
+
+[node name="PauseMenu" type="CanvasLayer"]
+process_mode = 2
+layer = 30
+script = ExtResource("1_pause_script")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Dimmer" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.01, 0.02, 0.05, 0.68)
+
+[node name="CenterContainer" type="CenterContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PausePanel" type="PanelContainer" parent="Root/CenterContainer"]
+custom_minimum_size = Vector2(640, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_pause_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/CenterContainer/PausePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 36
+theme_override_constants/margin_top = 30
+theme_override_constants/margin_right = 36
+theme_override_constants/margin_bottom = 26
+
+[node name="VBox" type="VBoxContainer" parent="Root/CenterContainer/PausePanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TitleLabel" type="Label" parent="Root/CenterContainer/PausePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 40
+text = "SYSTEM PAUSED"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="Root/CenterContainer/PausePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.5, 0.86, 1, 0.88)
+theme_override_font_sizes/font_size = 15
+text = "BREACHPOINT: SAIZU  //  AEGIS TACTICAL OVERRIDE"
+horizontal_alignment = 1
+
+[node name="ResumeButton" type="Button" parent="Root/CenterContainer/PausePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 62)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 1, 0.99, 1)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxFlat_primary_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_primary_focus")
+theme_override_styles/hover = SubResource("StyleBoxFlat_primary_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_primary_focus")
+text = "▶   RESUME MISSION"
+
+[node name="SensitivityPanel" type="PanelContainer" parent="Root/CenterContainer/PausePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_sens_box")
+
+[node name="Margin" type="MarginContainer" parent="Root/CenterContainer/PausePanel/Margin/VBox/SensitivityPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 14
+
+[node name="VBox" type="VBoxContainer" parent="Root/CenterContainer/PausePanel/Margin/VBox/SensitivityPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HeaderRow" type="HBoxContainer" parent="Root/CenterContainer/PausePanel/Margin/VBox/SensitivityPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SensTitle" type="Label" parent="Root/CenterContainer/PausePanel/Margin/VBox/SensitivityPanel/Margin/VBox/HeaderRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.56, 0.88, 1, 0.96)
+theme_override_font_sizes/font_size = 16
+text = "LOOK SENSITIVITY"
+
+[node name="SensValueLabel" type="Label" parent="Root/CenterContainer/PausePanel/Margin/VBox/SensitivityPanel/Margin/VBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.9, 0.42, 1)
+theme_override_font_sizes/font_size = 15
+text = "100%   (PAD 2.60  |  MOUSE 0.0022)"
+horizontal_alignment = 2
+
+[node name="ResetSensButton" type="Button" parent="Root/CenterContainer/PausePanel/Margin/VBox/SensitivityPanel/Margin/VBox/HeaderRow"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 13
+text = "DEFAULT"
+
+[node name="SensitivitySlider" type="HSlider" parent="Root/CenterContainer/PausePanel/Margin/VBox/SensitivityPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+min_value = 0.5
+max_value = 2.0
+step = 0.05
+value = 1.0
+
+[node name="SensHint" type="Label" parent="Root/CenterContainer/PausePanel/Margin/VBox/SensitivityPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.66, 0.78, 0.9, 0.85)
+theme_override_font_sizes/font_size = 13
+text = "Adjust with [← / →] or Mouse Drag  •  Press [Y] on slider to reset to 100%"
+
+[node name="RestartButton" type="Button" parent="Root/CenterContainer/PausePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.94, 1, 0.95)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_secondary_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_secondary_focus")
+theme_override_styles/hover = SubResource("StyleBoxFlat_secondary_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_secondary_focus")
+text = "↺   RESTART RUN (WAVE 1)"
+
+[node name="TitleButton" type="Button" parent="Root/CenterContainer/PausePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.94, 1, 0.95)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_secondary_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_secondary_focus")
+theme_override_styles/hover = SubResource("StyleBoxFlat_secondary_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_secondary_focus")
+text = "RETURN TO TITLE SCREEN"
+
+[node name="StatusToastLabel" type="Label" parent="Root/CenterContainer/PausePanel/Margin/VBox"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 1, 0.78, 1)
+theme_override_font_sizes/font_size = 15
+text = "STATUS"
+horizontal_alignment = 1
+
+[node name="FooterHint" type="Label" parent="Root/CenterContainer/PausePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.48, 0.6, 0.74, 0.6)
+theme_override_font_sizes/font_size = 12
+text = "[B / ESC / START] Resume   •   [F11] Fullscreen   •   [F9] Staff Admin"
+horizontal_alignment = 1
+
+[node name="AdminResetOverlay" type="ColorRect" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.01, 0.02, 0.82)
+
+[node name="CenterContainer" type="CenterContainer" parent="Root/AdminResetOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="AdminPanel" type="PanelContainer" parent="Root/AdminResetOverlay/CenterContainer"]
+custom_minimum_size = Vector2(580, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_admin_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/AdminResetOverlay/CenterContainer/AdminPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 30
+theme_override_constants/margin_top = 26
+theme_override_constants/margin_right = 30
+theme_override_constants/margin_bottom = 26
+
+[node name="VBox" type="VBoxContainer" parent="Root/AdminResetOverlay/CenterContainer/AdminPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="AdminTitle" type="Label" parent="Root/AdminResetOverlay/CenterContainer/AdminPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.36, 0.28, 1)
+theme_override_font_sizes/font_size = 28
+text = "STAFF ADMIN — LEADERBOARD RESET"
+horizontal_alignment = 1
+
+[node name="AdminDesc" type="Label" parent="Root/AdminResetOverlay/CenterContainer/AdminPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.94, 0.98, 0.92)
+theme_override_font_sizes/font_size = 16
+text = "Choose how to reset user://leaderboard.json before opening the exhibition booth:"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="WipeEmptyButton" type="Button" parent="Root/AdminResetOverlay/CenterContainer/AdminPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.9, 1)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 19
+theme_override_styles/normal = SubResource("StyleBoxFlat_danger_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_danger_focus")
+theme_override_styles/hover = SubResource("StyleBoxFlat_danger_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_danger_focus")
+text = "WIPE ALL SCORES  (CLEAN EMPTY BOARD)"
+
+[node name="ReseedDemoButton" type="Button" parent="Root/AdminResetOverlay/CenterContainer/AdminPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.96, 1, 0.96)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 19
+theme_override_styles/normal = SubResource("StyleBoxFlat_secondary_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_secondary_focus")
+theme_override_styles/hover = SubResource("StyleBoxFlat_secondary_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_secondary_focus")
+text = "RESET TO DEMO TARGET SCORES  (10 ENTRIES)"
+
+[node name="CancelResetButton" type="Button" parent="Root/AdminResetOverlay/CenterContainer/AdminPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 1, 0.99, 1)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_primary_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_primary_focus")
+theme_override_styles/hover = SubResource("StyleBoxFlat_primary_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_primary_focus")
+text = "CANCEL"

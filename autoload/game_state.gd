@@ -25,6 +25,10 @@ const PERK_ARMOR_PLATING: StringName = &"armor_plating"
 @export_range(1.05, 1.6, 0.02) var overdrive_speed_multiplier: float = 1.24
 @export_range(20.0, 150.0, 5.0) var armor_plating_bonus_hp: float = 50.0
 
+@export_group("Mid-Game Leaderboard Achievements")
+@export var announce_every_rank_pass: bool = false
+@export var milestone_ranks_to_announce: PackedInt32Array = PackedInt32Array([10, 5, 3, 2, 1])
+
 var credits: int = 0
 var score: int = 0
 var current_wave: int = 0
@@ -34,12 +38,26 @@ var is_player_dead: bool = false
 var is_using_gamepad: bool = false
 var active_perks: Dictionary = {}
 
+# Calibrated M1 defaults preserved; updated live when visitors adjust PauseMenu sensitivity slider
+const DEFAULT_GAMEPAD_SENSITIVITY: float = 2.6
+const DEFAULT_MOUSE_SENSITIVITY: float = 0.0022
+var current_gamepad_sensitivity: float = DEFAULT_GAMEPAD_SENSITIVITY
+var current_mouse_sensitivity: float = DEFAULT_MOUSE_SENSITIVITY
+var has_custom_sensitivity: bool = false
+
 var _has_active_interactable: bool = false
 var _last_interact_consumed_frame: int = -1
+var _run_board_snapshot: Array[Dictionary] = []
+var _best_announced_rank: int = 99
+var _announced_empty_board_record: bool = false
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_ensure_gamepad_ui_bindings()
 	is_using_gamepad = Input.get_connected_joypads().size() > 0
+	if not Input.joy_connection_changed.is_connected(_on_joy_connection_changed):
+		Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	_init_perk_dictionary()
 
 	Events.hit_registered.connect(_on_hit_registered)
@@ -53,6 +71,21 @@ func _ready() -> void:
 	reset_run()
 
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton:
+		_set_input_device(true)
+	elif event is InputEventJoypadMotion:
+		var joy_motion: InputEventJoypadMotion = event as InputEventJoypadMotion
+		if absf(joy_motion.axis_value) > 0.22:
+			_set_input_device(true)
+	elif event is InputEventKey or event is InputEventMouseButton:
+		_set_input_device(false)
+	elif event is InputEventMouseMotion:
+		var mouse_motion: InputEventMouseMotion = event as InputEventMouseMotion
+		if mouse_motion.relative.length_squared() > 4.0:
+			_set_input_device(false)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var key_ev: InputEventKey = event as InputEventKey
@@ -64,6 +97,22 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+func set_look_sensitivity(gamepad_sens: float, mouse_sens: float) -> void:
+	current_gamepad_sensitivity = clampf(gamepad_sens, 0.5, 6.0)
+	current_mouse_sensitivity = clampf(mouse_sens, 0.0005, 0.01)
+	has_custom_sensitivity = true
+	Events.sensitivity_settings_changed.emit(current_gamepad_sensitivity, current_mouse_sensitivity)
+
+
+func get_sensitivity_multiplier() -> float:
+	return current_gamepad_sensitivity / DEFAULT_GAMEPAD_SENSITIVITY
+
+
+func reset_look_sensitivity_to_default() -> void:
+	set_look_sensitivity(DEFAULT_GAMEPAD_SENSITIVITY, DEFAULT_MOUSE_SENSITIVITY)
+	has_custom_sensitivity = false
+
+
 func reset_run() -> void:
 	credits = starting_credits
 	score = 0
@@ -73,6 +122,9 @@ func reset_run() -> void:
 	is_player_dead = false
 	_has_active_interactable = false
 	_last_interact_consumed_frame = -1
+	_best_announced_rank = 99
+	_announced_empty_board_record = false
+	_capture_leaderboard_snapshot()
 	_init_perk_dictionary()
 
 	Events.run_state_reset.emit()
@@ -86,6 +138,7 @@ func add_credits(amount: int, count_toward_score: bool = true) -> void:
 	credits += amount
 	if count_toward_score:
 		score += amount
+		_check_midgame_leaderboard_records()
 	Events.points_changed.emit(credits, amount)
 
 
@@ -234,6 +287,95 @@ func _on_player_died() -> void:
 
 func _on_input_device_changed(is_gamepad: bool) -> void:
 	is_using_gamepad = is_gamepad
+
+
+func _set_input_device(is_gamepad: bool) -> void:
+	if is_using_gamepad != is_gamepad:
+		is_using_gamepad = is_gamepad
+		Events.input_device_changed.emit(is_gamepad)
+
+
+func _on_joy_connection_changed(_device: int, connected: bool) -> void:
+	if connected:
+		_set_input_device(true)
+
+
+func _ensure_gamepad_ui_bindings() -> void:
+	# Guarantee Xbox/PlayStation A (Cross) & B (Circle) always drive UI buttons/menus
+	_ensure_joy_button_in_action(&"ui_accept", JOY_BUTTON_A)
+	_ensure_joy_button_in_action(&"ui_cancel", JOY_BUTTON_B)
+
+
+func _ensure_joy_button_in_action(action_name: StringName, button_idx: JoyButton) -> void:
+	if not InputMap.has_action(action_name):
+		return
+	for existing: InputEvent in InputMap.action_get_events(action_name):
+		if existing is InputEventJoypadButton:
+			if (existing as InputEventJoypadButton).button_index == button_idx:
+				return
+	var ev: InputEventJoypadButton = InputEventJoypadButton.new()
+	ev.button_index = button_idx
+	InputMap.action_add_event(action_name, ev)
+
+
+func _capture_leaderboard_snapshot() -> void:
+	_run_board_snapshot.clear()
+	var lb: Node = get_node_or_null("/root/LeaderboardManager")
+	if lb != null and lb.has_method("get_top_entries"):
+		var raw_entries: Variant = lb.call("get_top_entries")
+		if raw_entries is Array:
+			for item: Variant in (raw_entries as Array):
+				if item is Dictionary:
+					_run_board_snapshot.append((item as Dictionary).duplicate(true))
+
+
+func _check_midgame_leaderboard_records() -> void:
+	if is_player_dead or score <= 0:
+		return
+
+	# If board was wiped empty before opening the booth, celebrate the first record once
+	if _run_board_snapshot.is_empty():
+		if not _announced_empty_board_record and score >= 100:
+			_announced_empty_board_record = true
+			_best_announced_rank = 1
+			Events.leaderboard_record_broken.emit(1, "", 0, true)
+		return
+
+	# Determine the highest rank (1 = #1) the player has strictly beaten in the snapshot
+	var beaten_index: int = -1
+	for i: int in range(_run_board_snapshot.size()):
+		var entry_score: int = int(_run_board_snapshot[i].get("score", 0))
+		if score > entry_score:
+			beaten_index = i
+			break
+
+	if beaten_index == -1:
+		return
+
+	var new_rank: int = beaten_index + 1
+	if new_rank >= _best_announced_rank:
+		return
+
+	# Decide whether this rank jump should pop a subtle mid-game achievement toast
+	var should_announce: bool = announce_every_rank_pass
+	if not should_announce:
+		# Announce if we crossed into or past any milestone rank (e.g. #10, #5, #3, #2, #1)
+		for milestone_rank: int in milestone_ranks_to_announce:
+			if new_rank <= milestone_rank and _best_announced_rank > milestone_rank:
+				should_announce = true
+				break
+		# Also announce entering the board when board has fewer than 10 entries
+		if not should_announce and _best_announced_rank == 99 and new_rank <= _run_board_snapshot.size():
+			should_announce = true
+
+	if not should_announce:
+		return
+
+	_best_announced_rank = new_rank
+	var beaten_entry: Dictionary = _run_board_snapshot[beaten_index]
+	var beaten_name: String = str(beaten_entry.get("name", "AGENT"))
+	var beaten_score: int = int(beaten_entry.get("score", 0))
+	Events.leaderboard_record_broken.emit(new_rank, beaten_name, beaten_score, new_rank == 1)
 
 
 func _on_interaction_prompt_changed(visible: bool, _prompt_text: String, _can_afford: bool) -> void:

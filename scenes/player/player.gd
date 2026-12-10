@@ -73,8 +73,6 @@ var _mouse_captured: bool = true
 var _was_ads_last_frame: bool = false
 var _regen_delay_timer: float = 0.0
 var _damage_cooldown: float = 0.0
-var _death_restart_lockout: float = 0.0
-var _is_restarting: bool = false
 
 
 func _ready() -> void:
@@ -83,15 +81,21 @@ func _ready() -> void:
 	if collision_shape.shape is CapsuleShape3D:
 		_standing_capsule_height = (collision_shape.shape as CapsuleShape3D).height
 
+	# Apply visitor sensitivity override if customized via PauseMenu
+	if GameState.has_custom_sensitivity:
+		look_sensitivity_gamepad = GameState.current_gamepad_sensitivity
+		mouse_sensitivity = GameState.current_mouse_sensitivity
+
 	camera.fov = base_fov
 	_set_mouse_captured(true)
 
-	# Initialize player health & subscribe to M4 damage / perk signals
+	# Initialize player health & subscribe to damage / perk / sensitivity signals
 	max_hp = base_max_hp + GameState.get_max_hp_bonus()
 	current_hp = max_hp
 	is_dead = false
 	Events.player_damaged.connect(_on_player_damaged)
 	Events.perk_acquired.connect(_on_perk_acquired)
+	Events.sensitivity_settings_changed.connect(_on_sensitivity_settings_changed)
 	call_deferred("_emit_initial_health")
 
 	# Detect if a controller is already plugged in at launch (or hot-plugged later)
@@ -109,6 +113,8 @@ func _exit_tree() -> void:
 			Events.player_damaged.disconnect(_on_player_damaged)
 		if Events.perk_acquired.is_connected(_on_perk_acquired):
 			Events.perk_acquired.disconnect(_on_perk_acquired)
+		if Events.sensitivity_settings_changed.is_connected(_on_sensitivity_settings_changed):
+			Events.sensitivity_settings_changed.disconnect(_on_sensitivity_settings_changed)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -126,38 +132,23 @@ func _unhandled_input(event: InputEvent) -> void:
 		if absf(joy_motion.axis_value) > 0.18:
 			_set_input_device(true)
 
-	# Toggle mouse capture with Escape / Pause for easy Inspector calibration
+	# Standalone F6 fallback (e.g. test_range.tscn without Main): toggle mouse capture on Pause
 	if event.is_action_pressed("pause"):
-		_set_mouse_captured(not _mouse_captured)
-		get_viewport().set_input_as_handled()
+		if get_tree().get_first_node_in_group("scene_manager") == null:
+			_set_mouse_captured(not _mouse_captured)
+			get_viewport().set_input_as_handled()
 		return
 
-	# Re-capture mouse on left click if released
-	if not _mouse_captured and event is InputEventMouseButton:
+	if is_dead:
+		return
+
+	# Re-capture mouse on left click if released during active play
+	if not _mouse_captured and not get_tree().paused and event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 			_set_mouse_captured(true)
 			get_viewport().set_input_as_handled()
 			return
-
-	# Temporary M4 downed restart shortcut (Press A / Start on Gamepad or R / Space on Keyboard)
-	if is_dead:
-		if _death_restart_lockout <= 0.0 and not _is_restarting:
-			var wants_restart: bool = false
-			if event.is_action_pressed("jump") or event.is_action_pressed("ui_accept"):
-				wants_restart = true
-			elif event is InputEventKey:
-				var key_ev: InputEventKey = event as InputEventKey
-				if key_ev.pressed and not key_ev.echo and key_ev.keycode == KEY_R:
-					wants_restart = true
-			elif event is InputEventJoypadButton:
-				var joy_ev: InputEventJoypadButton = event as InputEventJoypadButton
-				if joy_ev.pressed and (joy_ev.button_index == JOY_BUTTON_A or joy_ev.button_index == JOY_BUTTON_START):
-					wants_restart = true
-			if wants_restart:
-				get_viewport().set_input_as_handled()
-				_restart_current_run()
-		return
 
 	# Non-inverted mouse look
 	if _mouse_captured and event is InputEventMouseMotion:
@@ -180,11 +171,6 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	if is_dead:
-		if _death_restart_lockout > 0.0:
-			_death_restart_lockout = maxf(0.0, _death_restart_lockout - delta)
-		elif not _is_restarting and (Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("reload")):
-			_restart_current_run()
-			return
 		velocity.x = lerpf(velocity.x, 0.0, clampf(10.0 * delta, 0.0, 1.0))
 		velocity.z = lerpf(velocity.z, 0.0, clampf(10.0 * delta, 0.0, 1.0))
 		if not is_on_floor():
@@ -379,9 +365,18 @@ func _apply_look_delta(yaw_rad: float, pitch_rad: float) -> void:
 	_pitch_rad = clampf(_pitch_rad + pitch_rad, deg_to_rad(min_pitch_deg), deg_to_rad(max_pitch_deg))
 
 
+func set_mouse_captured(captured: bool) -> void:
+	_set_mouse_captured(captured)
+
+
 func _set_mouse_captured(captured: bool) -> void:
 	_mouse_captured = captured
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captured else Input.MOUSE_MODE_VISIBLE
+
+
+func _on_sensitivity_settings_changed(gamepad_sens: float, mouse_sens: float) -> void:
+	look_sensitivity_gamepad = gamepad_sens
+	mouse_sensitivity = mouse_sens
 
 
 func _set_input_device(gamepad: bool) -> void:
@@ -445,8 +440,8 @@ func _handle_player_death() -> void:
 	is_ads = false
 	is_sprinting = false
 	_sprint_toggled = false
-	_death_restart_lockout = 0.85
 	velocity = Vector3.ZERO
+	_set_mouse_captured(false)
 
 	if aim_assist != null:
 		aim_assist.cancel_ads_snap()
@@ -455,14 +450,3 @@ func _handle_player_death() -> void:
 
 	Events.interaction_prompt_changed.emit(false, "", false)
 	Events.player_died.emit()
-
-
-func _restart_current_run() -> void:
-	if _is_restarting or not is_inside_tree():
-		return
-	_is_restarting = true
-	var tree: SceneTree = get_tree()
-	if tree == null:
-		return
-	GameState.reset_run()
-	tree.call_deferred("reload_current_scene")

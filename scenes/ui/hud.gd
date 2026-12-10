@@ -38,6 +38,9 @@ extends CanvasLayer
 @onready var credits_value_label: Label = $TopRightEconomyPanel/MarginContainer/VBox/CreditsValueLabel
 @onready var score_kills_label: Label = $TopRightEconomyPanel/MarginContainer/VBox/ScoreKillsLabel
 @onready var perk_badges_row: HBoxContainer = $TopRightEconomyPanel/MarginContainer/VBox/PerkBadgesRow
+@onready var achievement_toast_panel: PanelContainer = $AchievementToastPanel
+@onready var achievement_title_label: Label = $AchievementToastPanel/MarginContainer/VBox/AchievementTitleLabel
+@onready var achievement_sub_label: Label = $AchievementToastPanel/MarginContainer/VBox/AchievementSubLabel
 
 @onready var interaction_prompt_panel: PanelContainer = $InteractionPromptPanel
 @onready var interaction_prompt_label: Label = $InteractionPromptPanel/MarginContainer/InteractionPromptLabel
@@ -51,10 +54,6 @@ extends CanvasLayer
 @onready var reload_bar: ProgressBar = $BottomRightPanel/MarginContainer/VBoxContainer/ReloadBar
 @onready var slot_label: Label = $BottomRightPanel/MarginContainer/VBoxContainer/SlotLabel
 @onready var controls_label: Label = $BottomLeftControls
-
-@onready var downed_overlay: ColorRect = $DownedOverlay
-@onready var downed_stats_label: Label = $DownedOverlay/CenterPanel/MarginContainer/VBox/DownedStatsLabel
-@onready var downed_prompt_label: Label = $DownedOverlay/CenterPanel/MarginContainer/VBox/DownedPromptLabel
 
 const PLAYER_HURT_SFX: AudioStream = preload("res://assets/audio/sfx/player_hurt.mp3")
 
@@ -91,12 +90,14 @@ var _vignette_material: ShaderMaterial = null
 var _hp_fill_style: StyleBoxFlat = null
 var _prompt_style: StyleBoxFlat = null
 var _banner_style: StyleBoxFlat = null
+var _achievement_style: StyleBoxFlat = null
 
 var _current_slot_index: int = 0
 var _unlocked_slots: Array[bool] = [true, true, true]
 var _popup_lane_index: int = 0
 var _banner_tween: Tween = null
 var _credits_tween: Tween = null
+var _achievement_tween: Tween = null
 
 var _sfx_player_hurt: AudioStreamPlayer = null
 var _sfx_heartbeat: AudioStreamPlayer = null
@@ -108,7 +109,12 @@ func _ready() -> void:
 	headshot_banner.visible = false
 	wave_banner_panel.visible = false
 	interaction_prompt_panel.visible = false
-	downed_overlay.visible = false
+	if achievement_toast_panel != null:
+		achievement_toast_panel.visible = false
+		var a_box: StyleBox = achievement_toast_panel.get_theme_stylebox("panel")
+		if a_box is StyleBoxFlat:
+			_achievement_style = (a_box as StyleBoxFlat).duplicate() as StyleBoxFlat
+			achievement_toast_panel.add_theme_stylebox_override("panel", _achievement_style)
 
 	_vignette_material = damage_vignette.material as ShaderMaterial
 	if health_bar != null:
@@ -151,6 +157,7 @@ func _ready() -> void:
 	Events.wave_cleared.connect(_on_wave_cleared)
 	Events.weapon_loadout_changed.connect(_on_weapon_loadout_changed)
 	Events.run_state_reset.connect(_on_run_state_reset)
+	Events.leaderboard_record_broken.connect(_on_leaderboard_record_broken)
 
 	_sfx_player_hurt = AudioStreamPlayer.new()
 	_sfx_player_hurt.name = "SfxPlayerHurt"
@@ -219,6 +226,8 @@ func _exit_tree() -> void:
 		Events.weapon_loadout_changed.disconnect(_on_weapon_loadout_changed)
 	if Events.run_state_reset.is_connected(_on_run_state_reset):
 		Events.run_state_reset.disconnect(_on_run_state_reset)
+	if Events.leaderboard_record_broken.is_connected(_on_leaderboard_record_broken):
+		Events.leaderboard_record_broken.disconnect(_on_leaderboard_record_broken)
 
 
 func _process(delta: float) -> void:
@@ -260,7 +269,7 @@ func _process(delta: float) -> void:
 
 
 func _draw_crosshair() -> void:
-	if downed_overlay.visible:
+	if GameState.is_player_dead or get_tree().paused:
 		return
 
 	var center: Vector2 = crosshair_control.size * 0.5
@@ -677,22 +686,15 @@ func _on_player_health_changed(current_hp: float, max_hp: float) -> void:
 func _on_player_died() -> void:
 	interaction_prompt_panel.visible = false
 	headshot_banner.visible = false
-	downed_stats_label.text = "WAVE %d   |   SCORE: %d   |   KILLS: %d   |   HEADSHOTS: %d" % [
-		maxi(GameState.current_wave, 1),
-		GameState.score,
-		GameState.kills,
-		GameState.headshots,
-	]
-	downed_prompt_label.text = (
-		"DOWNED — PRESS [A] TO RESTART"
-		if _is_gamepad
-		else "DOWNED — PRESS [R] OR [A] TO RESTART"
-	)
-	downed_overlay.visible = true
+	wave_banner_panel.visible = false
+	if achievement_toast_panel != null:
+		achievement_toast_panel.visible = false
+	reload_bar.visible = false
+	controls_label.visible = false
 
 
 func _on_interaction_prompt_changed(is_visible: bool, prompt_text: String, can_afford: bool) -> void:
-	interaction_prompt_panel.visible = is_visible and not downed_overlay.visible
+	interaction_prompt_panel.visible = is_visible and not GameState.is_player_dead
 	if not is_visible:
 		return
 
@@ -705,22 +707,80 @@ func _on_interaction_prompt_changed(is_visible: bool, prompt_text: String, can_a
 
 
 func _on_run_state_reset() -> void:
-	downed_overlay.visible = false
+	controls_label.visible = true
 	interaction_prompt_panel.visible = false
+	if achievement_toast_panel != null:
+		achievement_toast_panel.visible = false
 	_vignette_flash = 0.0
 	_is_regenerating = false
 	_refresh_economy_panel()
 	_rebuild_perk_badges()
 
 
+func _on_leaderboard_record_broken(
+	new_rank: int,
+	beaten_name: String,
+	beaten_score: int,
+	is_number_one: bool
+) -> void:
+	if not is_inside_tree() or achievement_toast_panel == null or GameState.is_player_dead:
+		return
+
+	if _achievement_tween != null and _achievement_tween.is_valid():
+		_achievement_tween.kill()
+
+	var accent: Color = Color(1.0, 0.9, 0.32, 1.0) if is_number_one else Color(0.32, 0.98, 0.88, 1.0)
+	var bg_col: Color = Color(0.24, 0.16, 0.03, 0.95) if is_number_one else Color(0.05, 0.16, 0.22, 0.94)
+
+	if is_number_one:
+		achievement_title_label.text = "★  NEW #1 HIGH SCORE RECORD!"
+		if beaten_name.is_empty():
+			achievement_sub_label.text = "Leading the Sector Saizu Leaderboard!"
+		else:
+			achievement_sub_label.text = "Surpassed %s (%d PTS)" % [beaten_name, beaten_score]
+		Events.ui_sfx_requested.emit(&"record_broken_major")
+	elif new_rank <= 3:
+		achievement_title_label.text = "★  TOP 3 PODIUM — RANK #%d!" % new_rank
+		achievement_sub_label.text = "Surpassed %s (%d PTS)" % [beaten_name, beaten_score]
+		Events.ui_sfx_requested.emit(&"record_broken_minor")
+	elif new_rank <= 5:
+		achievement_title_label.text = "★  TOP 5 RECORD — RANK #%d!" % new_rank
+		achievement_sub_label.text = "Surpassed %s (%d PTS)" % [beaten_name, beaten_score]
+		Events.ui_sfx_requested.emit(&"record_broken_minor")
+	else:
+		achievement_title_label.text = "★  TOP 10 QUALIFIED — RANK #%d!" % new_rank
+		achievement_sub_label.text = "Surpassed %s (%d PTS)" % [beaten_name, beaten_score]
+		Events.ui_sfx_requested.emit(&"record_broken_minor")
+
+	achievement_title_label.add_theme_color_override("font_color", accent)
+	if _achievement_style != null:
+		_achievement_style.bg_color = bg_col
+		_achievement_style.border_color = accent
+
+	achievement_toast_panel.visible = true
+	achievement_toast_panel.pivot_offset = Vector2(achievement_toast_panel.size.x, 0.0)
+	achievement_toast_panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	achievement_toast_panel.scale = Vector2(1.08, 1.08)
+	achievement_toast_panel.offset_left = -436.0
+	achievement_toast_panel.offset_right = 12.0
+	achievement_toast_panel.offset_top = 158.0
+	achievement_toast_panel.offset_bottom = 238.0
+
+	var hold_secs: float = 3.8 if is_number_one else 3.0
+	_achievement_tween = create_tween()
+	_achievement_tween.set_parallel(true)
+	_achievement_tween.tween_property(achievement_toast_panel, "modulate:a", 1.0, 0.22).set_ease(Tween.EASE_OUT)
+	_achievement_tween.tween_property(achievement_toast_panel, "scale", Vector2.ONE, 0.28).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	_achievement_tween.tween_property(achievement_toast_panel, "offset_left", -476.0, 0.30).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	_achievement_tween.tween_property(achievement_toast_panel, "offset_right", -28.0, 0.30).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	_achievement_tween.set_parallel(false)
+	_achievement_tween.tween_interval(hold_secs)
+	_achievement_tween.tween_property(achievement_toast_panel, "modulate:a", 0.0, 0.45).set_ease(Tween.EASE_IN)
+	_achievement_tween.tween_callback(func() -> void: achievement_toast_panel.visible = false)
+
+
 func _update_controls_hint() -> void:
 	if _is_gamepad:
-		controls_label.text = "LS: Move | L3: Sprint | RS: Aim | LT: ADS | RT: Fire | X: Reload / Buy | Y / LB / RB: Swap | A: Jump | B: Crouch"
+		controls_label.text = "LS: Move | L3: Sprint | RS: Aim | LT: ADS | RT: Fire | X: Reload/Buy | Y/LB/RB: Swap | A: Jump | B: Crouch | Start: Pause"
 	else:
-		controls_label.text = "WASD: Move | Shift: Sprint | RMB: ADS | LMB: Fire | R: Reload | E: Buy/Interact | 1-3 / Q / Wheel: Swap | Space: Jump | Ctrl: Crouch"
-	if downed_overlay.visible:
-		downed_prompt_label.text = (
-			"DOWNED — PRESS [A] TO RESTART"
-			if _is_gamepad
-			else "DOWNED — PRESS [R] OR [A] TO RESTART"
-		)
+		controls_label.text = "WASD: Move | Shift: Sprint | RMB: ADS | LMB: Fire | R: Reload | E: Buy/Interact | 1-3/Q/Wheel: Swap | Space: Jump | Ctrl: Crouch | Esc: Pause"

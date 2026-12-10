@@ -34,3 +34,10 @@ signal perk_acquired(perk_id: StringName, perk_display_name: String)
 signal weapon_unlocked(weapon_index: int, weapon_name: String)
 signal weapon_loadout_changed(unlocked_slots: Array[bool])
 signal run_state_reset()
+
+# --- Exhibition Booth, Leaderboard & Settings Signals (M5) ---
+signal leaderboard_updated(entries: Array[Dictionary])
+signal leaderboard_record_broken(new_rank: int, beaten_name: String, beaten_score: int, is_number_one: bool)
+signal game_state_changed(state_name: StringName)
+signal sensitivity_settings_changed(gamepad_sensitivity: float, mouse_sensitivity: float)
+signal ui_sfx_requested(sfx_name: StringName)

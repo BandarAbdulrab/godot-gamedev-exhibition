@@ -23,6 +23,7 @@ extends Node3D
 
 @export_group("Arena Progression")
 @export var start_with_pistol_only: bool = true
+@export var attract_mode: bool = false
 
 @onready var _perk_hologram: MeshInstance3D = get_node_or_null("DiegeticBranding/PerkHologramBanner/HologramQuad") as MeshInstance3D
 @onready var _reactor_light: OmniLight3D = get_node_or_null("LightingAndAtmosphere/AccentLights/ReactorGlowLight") as OmniLight3D
@@ -35,8 +36,21 @@ var _beacon_lights: Array[OmniLight3D] = []
 var _elapsed: float = 0.0
 
 
+func prepare_attract_mode() -> void:
+	## Call BEFORE adding ArenaCourtyard to the SceneTree to run it purely as an
+	## atmospheric Attract Mode backdrop without Player, HUD, or WaveSpawner,
+	## while keeping baked LightmapGI, ReflectionProbe, hologram, and terminals intact.
+	attract_mode = true
+	for node_name: String in ["Player", "HUD", "WaveSpawner"]:
+		var child: Node = get_node_or_null(node_name)
+		if child != null:
+			remove_child(child)
+			child.free()
+
+
 func _ready() -> void:
-	GameState.reset_run()
+	if not attract_mode:
+		GameState.reset_run()
 
 	if _perk_hologram != null:
 		_hologram_base_pos = _perk_hologram.position
@@ -49,7 +63,7 @@ func _ready() -> void:
 				_beacon_lights.append(child as OmniLight3D)
 
 	_align_terminals_to_anchors()
-	if start_with_pistol_only:
+	if not attract_mode and start_with_pistol_only:
 		call_deferred("_apply_arena_starting_loadout")
 
 

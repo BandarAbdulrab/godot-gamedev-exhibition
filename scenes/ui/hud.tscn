@@ -78,17 +78,17 @@ corner_radius_top_right = 3
 corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_downed"]
-bg_color = Color(0.08, 0.03, 0.04, 0.92)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 3
-border_color = Color(1, 0.24, 0.2, 0.92)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_achievement"]
+bg_color = Color(0.05, 0.09, 0.15, 0.94)
+border_width_left = 4
+border_width_top = 2
+border_width_right = 4
+border_width_bottom = 2
+border_color = Color(1, 0.86, 0.3, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
 
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
@@ -246,6 +246,48 @@ layout_mode = 2
 theme_override_constants/separation = 6
 alignment = 2
 
+[node name="AchievementToastPanel" type="PanelContainer" parent="."]
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -476.0
+offset_top = 158.0
+offset_right = -28.0
+offset_bottom = 238.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_achievement")
+
+[node name="MarginContainer" type="MarginContainer" parent="AchievementToastPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="AchievementToastPanel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="AchievementTitleLabel" type="Label" parent="AchievementToastPanel/MarginContainer/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.36, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.05, 0.95)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 20
+text = "★  NEW #1 HIGH SCORE RECORD!"
+horizontal_alignment = 2
+
+[node name="AchievementSubLabel" type="Label" parent="AchievementToastPanel/MarginContainer/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.96, 1, 0.96)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.05, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 15
+text = "Surpassed SAIZU-ACE (9850 PTS)"
+horizontal_alignment = 2
+
 [node name="InteractionPromptPanel" type="PanelContainer" parent="."]
 visible = false
 anchors_preset = 7
@@ -389,63 +431,4 @@ offset_bottom = -22.0
 grow_vertical = 0
 theme_override_colors/font_color = Color(0.85, 0.9, 0.95, 0.85)
 theme_override_font_sizes/font_size = 17
-text = "LS: Move | L3: Sprint | RS: Aim | LT: ADS | RT: Fire | X: Reload/Buy | Y: Swap | A: Jump"
-
-[node name="DownedOverlay" type="ColorRect" parent="."]
-visible = false
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-color = Color(0.18, 0.02, 0.03, 0.56)
-
-[node name="CenterPanel" type="PanelContainer" parent="DownedOverlay"]
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -360.0
-offset_top = -124.0
-offset_right = 360.0
-offset_bottom = 124.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_downed")
-
-[node name="MarginContainer" type="MarginContainer" parent="DownedOverlay/CenterPanel"]
-layout_mode = 2
-theme_override_constants/margin_left = 30
-theme_override_constants/margin_top = 24
-theme_override_constants/margin_right = 30
-theme_override_constants/margin_bottom = 24
-
-[node name="VBox" type="VBoxContainer" parent="DownedOverlay/CenterPanel/MarginContainer"]
-layout_mode = 2
-theme_override_constants/separation = 14
-alignment = 1
-
-[node name="DownedTitle" type="Label" parent="DownedOverlay/CenterPanel/MarginContainer/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.28, 0.22, 1)
-theme_override_font_sizes/font_size = 38
-text = "AGENT DOWNED"
-horizontal_alignment = 1
-
-[node name="DownedStatsLabel" type="Label" parent="DownedOverlay/CenterPanel/MarginContainer/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.94, 0.98, 0.95)
-theme_override_font_sizes/font_size = 20
-text = "WAVE 1  |  SCORE: 0  |  KILLS: 0  |  HEADSHOTS: 0"
-horizontal_alignment = 1
-
-[node name="DownedPromptLabel" type="Label" parent="DownedOverlay/CenterPanel/MarginContainer/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.88, 0.36, 1)
-theme_override_font_sizes/font_size = 24
-text = "DOWNED — PRESS A / R TO RESTART"
-horizontal_alignment = 1
+text = "LS: Move | L3: Sprint | RS: Aim | LT: ADS | RT: Fire | X: Reload/Buy | Y: Swap | A: Jump | Start: Pause"
