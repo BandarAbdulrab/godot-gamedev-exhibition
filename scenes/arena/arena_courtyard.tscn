@@ -6,10 +6,10 @@
 [ext_resource type="LightmapGIData" uid="uid://qb1wcoripqc1" path="res://scenes/arena/arena_courtyard.lmbake" id="4_fchas"]
 [ext_resource type="Texture2D" uid="uid://cxee1egsvwij4" path="res://assets/hdri/night_overcast.hdr" id="4_hdri"]
 [ext_resource type="Texture2D" uid="uid://xughxvan3qaf" path="res://assets/branding/uin_saizu_logo.png" id="5_uin_logo"]
-[ext_resource type="Material" path="res://resources/materials/mat_asphalt_wet.tres" id="6_mat_asphalt"]
+[ext_resource type="Material" uid="uid://bgu0k3im56q3c" path="res://resources/materials/mat_asphalt_wet.tres" id="6_mat_asphalt"]
 [ext_resource type="Material" path="res://resources/materials/mat_concrete_wall.tres" id="7_mat_concrete"]
-[ext_resource type="Material" path="res://resources/materials/mat_metal_industrial.tres" id="8_mat_metal"]
-[ext_resource type="Material" path="res://resources/materials/mat_metal_dark.tres" id="9_mat_metal_dark"]
+[ext_resource type="Material" uid="uid://dgoeeawo6py4o" path="res://resources/materials/mat_metal_industrial.tres" id="8_mat_metal"]
+[ext_resource type="Material" uid="uid://d3c2vhav3vuba" path="res://resources/materials/mat_metal_dark.tres" id="9_mat_metal_dark"]
 [ext_resource type="Material" path="res://resources/materials/mat_hazard_tape.tres" id="10_mat_hazard"]
 [ext_resource type="Material" path="res://resources/materials/mat_emissive_cyan.tres" id="11_mat_cyan"]
 [ext_resource type="Material" path="res://resources/materials/mat_emissive_red.tres" id="12_mat_red"]
@@ -19,6 +19,7 @@
 [ext_resource type="Material" path="res://resources/materials/mat_monitor_uin_logo.tres" id="16_mat_mon_logo"]
 [ext_resource type="Material" path="res://resources/materials/mat_hologram_uin_logo.tres" id="17_mat_hologram"]
 [ext_resource type="Shader" uid="uid://dk7mb8s1jr4cs" path="res://shaders/night_overcast_sky.gdshader" id="18_sky_shader"]
+[ext_resource type="Script" uid="uid://b52e3fqw6ys3p" path="res://scripts/waves/wave_spawner.gd" id="19_wave_spawner"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_night_sky"]
 shader = ExtResource("18_sky_shader")
@@ -2152,6 +2153,11 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 11.5, 0, 21)
 
 [node name="Anchor_OverclockPerk" type="Marker3D" parent="TerminalAnchors" unique_id=1355172528]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.5, 0, -21)
+
+[node name="Enemies" type="Node3D" parent="." unique_id=1304710687]
+
+[node name="WaveSpawner" type="Node3D" parent="." unique_id=1454662944]
+script = ExtResource("19_wave_spawner")
 
 [node name="Player" parent="." unique_id=1897135284 instance=ExtResource("2_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 13.5)

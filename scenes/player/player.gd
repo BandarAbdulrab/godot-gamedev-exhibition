@@ -65,6 +65,7 @@ var _was_ads_last_frame: bool = false
 
 
 func _ready() -> void:
+	add_to_group("player")
 	_base_gravity = float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
 	if collision_shape.shape is CapsuleShape3D:
 		_standing_capsule_height = (collision_shape.shape as CapsuleShape3D).height

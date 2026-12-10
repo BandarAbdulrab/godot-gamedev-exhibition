@@ -1,0 +1,166 @@
+[gd_scene load_steps=17 format=3]
+
+[ext_resource type="Script" path="res://scenes/enemies/enemy_base.gd" id="1_enemy_script"]
+[ext_resource type="Script" path="res://scripts/combat/hitbox_area.gd" id="2_hitbox_script"]
+[ext_resource type="PackedScene" path="res://assets/models/enemies/boss/character.fbx" id="3_char_fbx"]
+[ext_resource type="PackedScene" path="res://assets/models/enemies/boss/idle.fbx" id="4_idle_fbx"]
+[ext_resource type="PackedScene" path="res://assets/models/enemies/boss/walk.fbx" id="5_walk_fbx"]
+[ext_resource type="PackedScene" path="res://assets/models/enemies/boss/run.fbx" id="6_run_fbx"]
+[ext_resource type="PackedScene" path="res://assets/models/enemies/boss/attack.fbx" id="7_attack_fbx"]
+[ext_resource type="PackedScene" path="res://assets/models/enemies/boss/die.fbx" id="8_die_fbx"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/boss_groan.mp3" id="9_boss_groan"]
+[ext_resource type="Material" path="res://resources/materials/mat_metal_dark.tres" id="10_mat_metal_dark"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_brute_physics"]
+radius = 0.62
+height = 2.45
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_brute_body"]
+radius = 0.56
+height = 1.68
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_brute_head"]
+radius = 0.34
+height = 0.66
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_brute_core"]
+albedo_color = Color(1, 0.12, 0.08, 1)
+roughness = 0.2
+emission_enabled = true
+emission = Color(1, 0.14, 0.08, 1)
+emission_energy_multiplier = 4.5
+
+[sub_resource type="SphereMesh" id="SphereMesh_core"]
+material = SubResource("StandardMaterial3D_brute_core")
+radius = 0.2
+height = 0.4
+radial_segments = 16
+rings = 10
+
+[sub_resource type="TorusMesh" id="TorusMesh_core_ring"]
+material = ExtResource("10_mat_metal_dark")
+inner_radius = 0.19
+outer_radius = 0.27
+rings = 16
+ring_segments = 8
+
+[node name="EnemyBrute" type="CharacterBody3D"]
+collision_layer = 32
+collision_mask = 35
+floor_max_angle = 0.785398
+floor_snap_length = 0.3
+script = ExtResource("1_enemy_script")
+enemy_name = "Armored Containment Brute"
+archetype_key = "boss"
+is_boss = true
+body_kill_points = 500
+headshot_kill_points = 550
+base_max_hp = 1200.0
+knockback_impulse = 2.4
+knockback_resistance = 0.78
+hit_stagger_duration = 0.08
+stagger_speed_multiplier = 0.6
+walk_speed = 2.15
+jog_speed = 3.15
+sprint_speed = 4.15
+turn_speed = 6.5
+attack_damage = 38.0
+attack_trigger_range = 2.65
+attack_hit_reach = 3.15
+attack_hit_delay = 0.65
+attack_duration = 1.75
+attack_cooldown = 1.35
+attack_anim_speed = 1.35
+character_scene = ExtResource("3_char_fbx")
+anim_idle_scene = ExtResource("4_idle_fbx")
+anim_walk_scene = ExtResource("5_walk_fbx")
+anim_run_scene = ExtResource("6_run_fbx")
+anim_attack_scene = ExtResource("7_attack_fbx")
+anim_die_scene = ExtResource("8_die_fbx")
+model_scale = 1.42
+head_hitbox_bone_offset = Vector3(0, 0.14, -0.05)
+body_hitbox_bone_offset = Vector3(0, -0.25, 0)
+core_bone_offset = Vector3(0, 0.04, -0.26)
+groan_sfx = ExtResource("9_boss_groan")
+groan_volume_db = -5.0
+groan_interval_min = 4.0
+groan_interval_max = 8.0
+groan_pitch_min = 0.84
+groan_pitch_max = 1.02
+death_corpse_duration = 3.8
+death_sink_duration = 1.2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.225, 0)
+shape = SubResource("CapsuleShape3D_brute_physics")
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
+path_desired_distance = 0.9
+target_desired_distance = 1.8
+path_max_distance = 3.5
+avoidance_enabled = true
+radius = 0.85
+neighbor_distance = 4.0
+max_neighbors = 10
+time_horizon_agents = 0.85
+avoidance_priority = 1.0
+
+[node name="ModelPivot" type="Node3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="BodyHitbox" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("2_hitbox_script")
+is_headshot_zone = false
+damage_multiplier = 1.0
+aim_assist_priority = 1.2
+target_owner_path = NodePath("..")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BodyHitbox"]
+shape = SubResource("CapsuleShape3D_brute_body")
+
+[node name="HeadHitbox" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.28, 0)
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("2_hitbox_script")
+is_headshot_zone = true
+damage_multiplier = 2.5
+aim_assist_priority = 1.15
+target_owner_path = NodePath("..")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HeadHitbox"]
+shape = SubResource("CapsuleShape3D_brute_head")
+
+[node name="ContainmentCore" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, -0.35)
+
+[node name="CoreSphere" type="MeshInstance3D" parent="ContainmentCore"]
+cast_shadow = 0
+gi_mode = 0
+mesh = SubResource("SphereMesh_core")
+
+[node name="CoreRing" type="MeshInstance3D" parent="ContainmentCore"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+cast_shadow = 0
+gi_mode = 0
+mesh = SubResource("TorusMesh_core_ring")
+
+[node name="CoreLight" type="OmniLight3D" parent="ContainmentCore"]
+light_color = Color(1, 0.14, 0.1, 1)
+light_energy = 3.8
+shadow_enabled = false
+omni_range = 6.0
+omni_attenuation = 1.35
+
+[node name="AudioGroan" type="AudioStreamPlayer3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.0, 0)
+stream = ExtResource("9_boss_groan")
+attenuation_model = 0
+unit_size = 8.0
+max_distance = 42.0
+max_polyphony = 2

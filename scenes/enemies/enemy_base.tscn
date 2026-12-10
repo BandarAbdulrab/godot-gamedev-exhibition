@@ -1,0 +1,92 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scenes/enemies/enemy_base.gd" id="1_enemy_script"]
+[ext_resource type="Script" path="res://scripts/combat/hitbox_area.gd" id="2_hitbox_script"]
+[ext_resource type="PackedScene" path="res://assets/models/enemies/regular/character.fbx" id="3_char_fbx"]
+[ext_resource type="PackedScene" path="res://assets/models/enemies/regular/idle.fbx" id="4_idle_fbx"]
+[ext_resource type="PackedScene" path="res://assets/models/enemies/regular/walk.fbx" id="5_walk_fbx"]
+[ext_resource type="PackedScene" path="res://assets/models/enemies/regular/run.fbx" id="6_run_fbx"]
+[ext_resource type="PackedScene" path="res://assets/models/enemies/regular/attack.fbx" id="7_attack_fbx"]
+[ext_resource type="PackedScene" path="res://assets/models/enemies/regular/die.fbx" id="8_die_fbx"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/enemy_groan.mp3" id="9_groan_sfx"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_physics"]
+radius = 0.42
+height = 1.85
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body_hitbox"]
+radius = 0.36
+height = 1.18
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_head_hitbox"]
+radius = 0.25
+height = 0.52
+
+[node name="EnemyBase" type="CharacterBody3D"]
+collision_layer = 32
+collision_mask = 35
+floor_max_angle = 0.785398
+floor_snap_length = 0.25
+script = ExtResource("1_enemy_script")
+character_scene = ExtResource("3_char_fbx")
+anim_idle_scene = ExtResource("4_idle_fbx")
+anim_walk_scene = ExtResource("5_walk_fbx")
+anim_run_scene = ExtResource("6_run_fbx")
+anim_attack_scene = ExtResource("7_attack_fbx")
+anim_die_scene = ExtResource("8_die_fbx")
+groan_sfx = ExtResource("9_groan_sfx")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.925, 0)
+shape = SubResource("CapsuleShape3D_physics")
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
+path_desired_distance = 0.75
+target_desired_distance = 1.4
+path_max_distance = 3.0
+avoidance_enabled = true
+radius = 0.55
+neighbor_distance = 3.2
+max_neighbors = 8
+time_horizon_agents = 0.7
+avoidance_priority = 0.5
+
+[node name="ModelPivot" type="Node3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="BodyHitbox" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.92, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("2_hitbox_script")
+is_headshot_zone = false
+damage_multiplier = 1.0
+aim_assist_priority = 1.15
+target_owner_path = NodePath("..")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BodyHitbox"]
+shape = SubResource("CapsuleShape3D_body_hitbox")
+
+[node name="HeadHitbox" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.72, 0)
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("2_hitbox_script")
+is_headshot_zone = true
+damage_multiplier = 2.5
+aim_assist_priority = 1.05
+target_owner_path = NodePath("..")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HeadHitbox"]
+shape = SubResource("CapsuleShape3D_head_hitbox")
+
+[node name="AudioGroan" type="AudioStreamPlayer3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+stream = ExtResource("9_groan_sfx")
+volume_db = -14.0
+attenuation_model = 0
+unit_size = 2.6
+max_distance = 20.0
+max_polyphony = 1

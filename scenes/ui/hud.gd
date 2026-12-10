@@ -10,6 +10,7 @@ extends CanvasLayer
 @export var body_hit_color: Color = Color(1.0, 1.0, 1.0, 1.0)
 @export var headshot_hit_color: Color = Color(1.0, 0.25, 0.22, 1.0)
 @export_range(0.05, 0.4, 0.01) var hitmarker_duration: float = 0.16
+@export_range(-12.0, 12.0, 0.5) var player_hurt_volume_db: float = 4.0
 
 @onready var crosshair_control: Control = $CrosshairCanvas
 @onready var weapon_name_label: Label = $BottomRightPanel/MarginContainer/VBoxContainer/WeaponNameLabel
@@ -33,6 +34,17 @@ var _reload_remaining: float = 0.0
 var _is_reloading: bool = false
 var _is_gamepad: bool = false
 var _last_hit_text: String = "NONE"
+var _wave_active: bool = false
+var _wave_number: int = 0
+var _wave_enemies_remaining: int = 0
+var _wave_is_intermission: bool = false
+var _wave_intermission_secs: float = 0.0
+var _wave_is_boss: bool = false
+var _last_damage_flash_timer: float = 0.0
+var _last_damage_taken: float = 0.0
+var _sfx_player_hurt: AudioStreamPlayer = null
+
+const PLAYER_HURT_SFX: AudioStream = preload("res://assets/audio/sfx/player_hurt.mp3")
 
 
 func _ready() -> void:
@@ -48,6 +60,15 @@ func _ready() -> void:
 	Events.hit_registered.connect(_on_hit_registered)
 	Events.aim_assist_target_changed.connect(_on_aim_assist_target_changed)
 	Events.input_device_changed.connect(_on_input_device_changed)
+	Events.wave_status_updated.connect(_on_wave_status_updated)
+	Events.player_damaged.connect(_on_player_damaged)
+
+	_sfx_player_hurt = AudioStreamPlayer.new()
+	_sfx_player_hurt.name = "SfxPlayerHurt"
+	_sfx_player_hurt.stream = PLAYER_HURT_SFX
+	_sfx_player_hurt.volume_db = player_hurt_volume_db
+	_sfx_player_hurt.max_polyphony = 3
+	add_child(_sfx_player_hurt)
 
 	_is_gamepad = Input.get_connected_joypads().size() > 0
 	_update_controls_hint()
@@ -67,11 +88,24 @@ func _process(delta: float) -> void:
 		var pct: float = 1.0 - (_reload_remaining / maxf(_reload_total, 0.05))
 		reload_bar.value = clampf(pct * 100.0, 0.0, 100.0)
 
+	if _last_damage_flash_timer > 0.0:
+		_last_damage_flash_timer = maxf(0.0, _last_damage_flash_timer - delta)
+
 	var fps: int = Engine.get_frames_per_second()
 	var mode_str: String = "GAMEPAD" if _is_gamepad else "MOUSE + KB"
 	var assist_str: String = "HEAD LOCK" if _is_head_aligned else ("TARGET LOCK" if _has_assist_target else "READY")
-	telemetry_label.text = "BREACHPOINT: SAIZU — M1 RANGE\nFPS: %d  |  INPUT: %s\nAIM ASSIST: %s  |  LAST HIT: %s" % [
-		fps, mode_str, assist_str, _last_hit_text
+	var header_line: String = "BREACHPOINT: SAIZU — M1 RANGE"
+	if _wave_active:
+		var boss_tag: String = " [BOSS]" if _wave_is_boss else ""
+		if _wave_is_intermission:
+			header_line = "BREACHPOINT: SAIZU — WAVE %d%s IN %.1fs" % [_wave_number, boss_tag, _wave_intermission_secs]
+		else:
+			header_line = "BREACHPOINT: SAIZU — WAVE %d%s  |  HOSTILES: %d" % [_wave_number, boss_tag, _wave_enemies_remaining]
+	var hit_status: String = _last_hit_text
+	if _last_damage_flash_timer > 0.0:
+		hit_status = "MELEE HIT (-%.0f HP)" % _last_damage_taken
+	telemetry_label.text = "%s\nFPS: %d  |  INPUT: %s\nAIM ASSIST: %s  |  STATUS: %s" % [
+		header_line, fps, mode_str, assist_str, hit_status
 	]
 
 	crosshair_control.queue_redraw()
@@ -175,6 +209,30 @@ func _on_aim_assist_target_changed(has_target: bool, is_head_aligned: bool) -> v
 func _on_input_device_changed(is_gamepad: bool) -> void:
 	_is_gamepad = is_gamepad
 	_update_controls_hint()
+
+
+func _on_wave_status_updated(
+	wave_number: int,
+	enemies_remaining: int,
+	is_intermission: bool,
+	intermission_seconds: float,
+	is_boss_wave: bool
+) -> void:
+	_wave_active = true
+	_wave_number = wave_number
+	_wave_enemies_remaining = enemies_remaining
+	_wave_is_intermission = is_intermission
+	_wave_intermission_secs = intermission_seconds
+	_wave_is_boss = is_boss_wave
+
+
+func _on_player_damaged(amount: float) -> void:
+	_last_damage_taken = amount
+	_last_damage_flash_timer = 0.85
+	if _sfx_player_hurt != null:
+		_sfx_player_hurt.volume_db = player_hurt_volume_db
+		_sfx_player_hurt.pitch_scale = randf_range(0.94, 1.06)
+		_sfx_player_hurt.play()
 
 
 func _update_controls_hint() -> void:
