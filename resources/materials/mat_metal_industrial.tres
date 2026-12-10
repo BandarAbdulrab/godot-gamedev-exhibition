@@ -1,0 +1,17 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://dgoeeawo6py4o"]
+
+[ext_resource type="Texture2D" uid="uid://dypcmmg27ph7b" path="res://assets/textures/metal/Metal032_2K-JPG_Color.jpg" id="1_col"]
+[ext_resource type="Texture2D" uid="uid://drwt2vbdv2qe2" path="res://assets/textures/metal/Metal032_2K-JPG_NormalGL.jpg" id="2_nrm"]
+[ext_resource type="Texture2D" uid="uid://d1rd13lw4qkk" path="res://assets/textures/metal/Metal032_2K-JPG_Roughness.jpg" id="3_rgh"]
+
+[resource]
+albedo_color = Color(0.76, 0.82, 0.88, 1)
+albedo_texture = ExtResource("1_col")
+metallic = 0.62
+roughness = 0.58
+roughness_texture = ExtResource("3_rgh")
+normal_enabled = true
+normal_texture = ExtResource("2_nrm")
+uv1_scale = Vector3(0.35, 0.35, 0.35)
+uv1_triplanar = true
+uv1_world_triplanar = true
