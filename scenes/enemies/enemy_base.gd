@@ -96,6 +96,7 @@ var speed_tier: StringName = &"walker"
 
 var _state: AIState = AIState.CHASE
 var _is_alive: bool = true
+var _player_downed: bool = false
 var _target_player: Node3D = null
 var _base_gravity: float = 9.8
 
@@ -168,6 +169,12 @@ func _ready() -> void:
 	_setup_animations()
 	_setup_bone_attachments()
 	_find_player_target()
+	Events.player_died.connect(_on_player_died)
+
+
+func _exit_tree() -> void:
+	if Events != null and Events.player_died.is_connected(_on_player_died):
+		Events.player_died.disconnect(_on_player_died)
 
 
 func configure_for_wave(
@@ -293,7 +300,7 @@ func _process_idle_state(delta: float) -> void:
 	move_and_slide()
 	_travel_anim(&"idle", 1.0)
 
-	if _target_player != null and is_instance_valid(_target_player):
+	if not _player_downed and _target_player != null and is_instance_valid(_target_player):
 		_state = AIState.CHASE
 
 
@@ -401,7 +408,7 @@ func _process_attack_state(delta: float) -> void:
 	# Apply melee hit at the impact frame if player didn't dodge out of reach
 	if not _attack_hit_applied and _attack_timer >= attack_hit_delay:
 		_attack_hit_applied = true
-		if _target_player != null and is_instance_valid(_target_player):
+		if not _player_downed and _target_player != null and is_instance_valid(_target_player):
 			var dist: float = global_position.distance_to(_target_player.global_position)
 			if dist <= attack_hit_reach:
 				Events.player_damaged.emit(attack_damage)
@@ -709,3 +716,14 @@ func _find_player_target() -> void:
 	var players: Array[Node] = get_tree().get_nodes_in_group("player")
 	if not players.is_empty() and players[0] is Node3D:
 		_target_player = players[0] as Node3D
+
+
+func _on_player_died() -> void:
+	_player_downed = true
+	if _is_alive:
+		_state = AIState.IDLE
+		_attack_hit_applied = true
+		velocity.x = 0.0
+		velocity.z = 0.0
+		if nav_agent != null and nav_agent.avoidance_enabled:
+			nav_agent.set_velocity(Vector3.ZERO)

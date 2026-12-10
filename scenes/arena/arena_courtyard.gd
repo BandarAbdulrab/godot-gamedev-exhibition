@@ -21,6 +21,9 @@ extends Node3D
 @export_range(0.0, 2.5, 0.05) var beacon_pulse_amplitude: float = 1.0
 @export_range(0.5, 6.0, 0.1) var beacon_pulse_speed: float = 2.4
 
+@export_group("Arena Progression")
+@export var start_with_pistol_only: bool = true
+
 @onready var _perk_hologram: MeshInstance3D = get_node_or_null("DiegeticBranding/PerkHologramBanner/HologramQuad") as MeshInstance3D
 @onready var _reactor_light: OmniLight3D = get_node_or_null("LightingAndAtmosphere/AccentLights/ReactorGlowLight") as OmniLight3D
 @onready var _spawn_points_root: Node3D = get_node_or_null("SpawnPoints") as Node3D
@@ -33,6 +36,8 @@ var _elapsed: float = 0.0
 
 
 func _ready() -> void:
+	GameState.reset_run()
+
 	if _perk_hologram != null:
 		_hologram_base_pos = _perk_hologram.position
 		_hologram_base_rot_y = _perk_hologram.rotation.y
@@ -42,6 +47,10 @@ func _ready() -> void:
 		for child: Node in accent_root.get_children():
 			if child is OmniLight3D and child.name.begins_with("GateLight_"):
 				_beacon_lights.append(child as OmniLight3D)
+
+	_align_terminals_to_anchors()
+	if start_with_pistol_only:
+		call_deferred("_apply_arena_starting_loadout")
 
 
 func _process(delta: float) -> void:
@@ -80,3 +89,31 @@ func get_terminal_anchors() -> Dictionary:
 		if child is Marker3D:
 			anchors[child.name] = child
 	return anchors
+
+
+func _align_terminals_to_anchors() -> void:
+	var anchors: Dictionary = get_terminal_anchors()
+	var terminals_root: Node = get_node_or_null("Terminals")
+	if terminals_root == null or anchors.is_empty():
+		return
+
+	var mapping: Dictionary = {
+		"Terminal_WeaponWallBuy": "Anchor_WeaponWallBuy",
+		"Terminal_AmmoCrate": "Anchor_AmmoCrate",
+		"Terminal_OverclockPerk": "Anchor_OverclockPerk",
+	}
+	for terminal_name: String in mapping.keys():
+		var anchor_name: String = str(mapping[terminal_name])
+		var term_node: Node3D = terminals_root.get_node_or_null(terminal_name) as Node3D
+		var anchor_node: Marker3D = anchors.get(anchor_name, null) as Marker3D
+		if term_node != null and anchor_node != null:
+			term_node.global_transform = anchor_node.global_transform
+
+
+func _apply_arena_starting_loadout() -> void:
+	var players: Array[Node] = get_tree().get_nodes_in_group("player")
+	if players.is_empty():
+		return
+	var player: PlayerController = players[0] as PlayerController
+	if player != null and player.weapon_manager != null:
+		player.weapon_manager.set_arena_pistol_only_loadout()

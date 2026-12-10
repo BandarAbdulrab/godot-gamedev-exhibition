@@ -1,9 +1,18 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scenes/ui/hud.gd" id="1_hud"]
+[ext_resource type="Shader" path="res://shaders/damage_vignette.gdshader" id="2_vignette_shader"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_vignette"]
+shader = ExtResource("2_vignette_shader")
+shader_parameter/vignette_color = Color(0.76, 0.04, 0.04, 1)
+shader_parameter/intensity = 0.0
+shader_parameter/flash_amount = 0.0
+shader_parameter/inner_radius = 0.36
+shader_parameter/outer_radius = 1.04
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-bg_color = Color(0.05, 0.07, 0.1, 0.72)
+bg_color = Color(0.05, 0.07, 0.1, 0.74)
 border_width_left = 2
 border_width_top = 1
 border_width_right = 1
@@ -14,10 +23,96 @@ corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_economy"]
+bg_color = Color(0.05, 0.07, 0.1, 0.78)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 3
+border_width_bottom = 1
+border_color = Color(1, 0.82, 0.28, 0.78)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_banner"]
+bg_color = Color(0.04, 0.06, 0.1, 0.84)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.25, 0.85, 1, 0.85)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_prompt"]
+bg_color = Color(0.04, 0.07, 0.11, 0.88)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.24, 0.92, 0.78, 0.9)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_bg"]
+bg_color = Color(0.09, 0.11, 0.15, 0.92)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.32, 0.42, 0.52, 0.65)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_fill"]
+bg_color = Color(0.22, 0.88, 0.72, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_downed"]
+bg_color = Color(0.08, 0.03, 0.04, 0.92)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 0.24, 0.2, 0.92)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
 
+[node name="DamageVignette" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_vignette")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 1)
+
 [node name="CrosshairCanvas" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="ScorePopupLayer" type="Control" parent="."]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -43,6 +138,44 @@ theme_override_font_sizes/font_size = 22
 text = "HEADSHOT!"
 horizontal_alignment = 1
 
+[node name="WaveBannerPanel" type="PanelContainer" parent="."]
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -360.0
+offset_top = 28.0
+offset_right = 360.0
+offset_bottom = 124.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_banner")
+
+[node name="MarginContainer" type="MarginContainer" parent="WaveBannerPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="WaveBannerPanel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="WaveBannerTitle" type="Label" parent="WaveBannerPanel/MarginContainer/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 32
+text = "WAVE 1 — CONTAINMENT BREACH"
+horizontal_alignment = 1
+
+[node name="WaveBannerSubtitle" type="Label" parent="WaveBannerPanel/MarginContainer/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 0.88, 1, 0.95)
+theme_override_font_sizes/font_size = 17
+text = "HOLD THE LOCKDOWN PERIMETER"
+horizontal_alignment = 1
+
 [node name="TopLeftPanel" type="PanelContainer" parent="."]
 offset_left = 28.0
 offset_top = 24.0
@@ -63,6 +196,134 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.88, 0.95, 1, 1)
 theme_override_font_sizes/font_size = 18
 text = "BREACHPOINT: SAIZU — M1 RANGE"
+
+[node name="TopRightEconomyPanel" type="PanelContainer" parent="."]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -380.0
+offset_top = 24.0
+offset_right = -28.0
+offset_bottom = 146.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_economy")
+
+[node name="MarginContainer" type="MarginContainer" parent="TopRightEconomyPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="TopRightEconomyPanel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="CreditsHeaderLabel" type="Label" parent="TopRightEconomyPanel/MarginContainer/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.84, 0.96, 0.88)
+theme_override_font_sizes/font_size = 13
+text = "ENERGY CREDITS"
+horizontal_alignment = 2
+
+[node name="CreditsValueLabel" type="Label" parent="TopRightEconomyPanel/MarginContainer/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.34, 1)
+theme_override_font_sizes/font_size = 38
+text = "0 PTS"
+horizontal_alignment = 2
+
+[node name="ScoreKillsLabel" type="Label" parent="TopRightEconomyPanel/MarginContainer/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.76, 0.86, 0.94, 0.9)
+theme_override_font_sizes/font_size = 15
+text = "SCORE: 0   |   KILLS: 0"
+horizontal_alignment = 2
+
+[node name="PerkBadgesRow" type="HBoxContainer" parent="TopRightEconomyPanel/MarginContainer/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 2
+
+[node name="InteractionPromptPanel" type="PanelContainer" parent="."]
+visible = false
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -340.0
+offset_top = -226.0
+offset_right = 340.0
+offset_bottom = -164.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_prompt")
+
+[node name="MarginContainer" type="MarginContainer" parent="InteractionPromptPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 12
+
+[node name="InteractionPromptLabel" type="Label" parent="InteractionPromptPanel/MarginContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 24
+text = "[X] Buy VX-47 Carbine — 750 PTS"
+horizontal_alignment = 1
+
+[node name="BottomLeftHealthPanel" type="PanelContainer" parent="."]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 28.0
+offset_top = -152.0
+offset_right = 388.0
+offset_bottom = -64.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="MarginContainer" type="MarginContainer" parent="BottomLeftHealthPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="BottomLeftHealthPanel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeaderRow" type="HBoxContainer" parent="BottomLeftHealthPanel/MarginContainer/VBox"]
+layout_mode = 2
+
+[node name="VitalsLabel" type="Label" parent="BottomLeftHealthPanel/MarginContainer/VBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.55, 0.88, 1, 0.92)
+theme_override_font_sizes/font_size = 15
+text = "AEGIS VITALS"
+
+[node name="HealthValueLabel" type="Label" parent="BottomLeftHealthPanel/MarginContainer/VBox/HeaderRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "100 / 100 HP"
+horizontal_alignment = 2
+
+[node name="HealthBar" type="ProgressBar" parent="BottomLeftHealthPanel/MarginContainer/VBox"]
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_hp_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_hp_fill")
+max_value = 100.0
+value = 100.0
+show_percentage = false
 
 [node name="BottomRightPanel" type="PanelContainer" parent="."]
 anchors_preset = 3
@@ -123,9 +384,68 @@ anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 28.0
 offset_top = -54.0
-offset_right = 1240.0
+offset_right = 1340.0
 offset_bottom = -22.0
 grow_vertical = 0
 theme_override_colors/font_color = Color(0.85, 0.9, 0.95, 0.85)
-theme_override_font_sizes/font_size = 18
-text = "LS: Move | L3: Sprint | RS: Aim | LT: ADS | RT: Fire | X: Reload | Y: Swap | A: Jump"
+theme_override_font_sizes/font_size = 17
+text = "LS: Move | L3: Sprint | RS: Aim | LT: ADS | RT: Fire | X: Reload/Buy | Y: Swap | A: Jump"
+
+[node name="DownedOverlay" type="ColorRect" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.18, 0.02, 0.03, 0.56)
+
+[node name="CenterPanel" type="PanelContainer" parent="DownedOverlay"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -360.0
+offset_top = -124.0
+offset_right = 360.0
+offset_bottom = 124.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_downed")
+
+[node name="MarginContainer" type="MarginContainer" parent="DownedOverlay/CenterPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 30
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 30
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="DownedOverlay/CenterPanel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="DownedTitle" type="Label" parent="DownedOverlay/CenterPanel/MarginContainer/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.28, 0.22, 1)
+theme_override_font_sizes/font_size = 38
+text = "AGENT DOWNED"
+horizontal_alignment = 1
+
+[node name="DownedStatsLabel" type="Label" parent="DownedOverlay/CenterPanel/MarginContainer/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.94, 0.98, 0.95)
+theme_override_font_sizes/font_size = 20
+text = "WAVE 1  |  SCORE: 0  |  KILLS: 0  |  HEADSHOTS: 0"
+horizontal_alignment = 1
+
+[node name="DownedPromptLabel" type="Label" parent="DownedOverlay/CenterPanel/MarginContainer/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.36, 1)
+theme_override_font_sizes/font_size = 24
+text = "DOWNED — PRESS A / R TO RESTART"
+horizontal_alignment = 1

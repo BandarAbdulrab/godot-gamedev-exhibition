@@ -1,6 +1,6 @@
 class_name HUDController
 extends CanvasLayer
-## M1 Tactical HUD for BREACHPOINT: SAIZU.
+## Tactical FPS HUD for BREACHPOINT: SAIZU (M1 + M3 + M4).
 ## Driven strictly by Events autoload signals (zero hardcoded player/weapon node paths).
 
 @export_group("Crosshair")
@@ -12,14 +12,51 @@ extends CanvasLayer
 @export_range(0.05, 0.4, 0.01) var hitmarker_duration: float = 0.16
 @export_range(-12.0, 12.0, 0.5) var player_hurt_volume_db: float = 4.0
 
+@export_group("Health Vignette & Audio")
+@export_range(0.2, 0.8, 0.02) var low_health_threshold: float = 0.55
+@export_range(1.0, 10.0, 0.25) var low_health_pulse_speed: float = 4.5
+@export var low_health_heartbeat_sfx: AudioStream
+
+@export_group("Economy & Wave Banner")
+@export var prompt_affordable_color: Color = Color(0.24, 0.94, 0.78, 1.0)
+@export var prompt_unaffordable_color: Color = Color(1.0, 0.28, 0.24, 1.0)
+@export var banner_normal_color: Color = Color(0.24, 0.86, 1.0, 1.0)
+@export var banner_boss_color: Color = Color(1.0, 0.24, 0.2, 1.0)
+@export var banner_clear_color: Color = Color(0.28, 1.0, 0.64, 1.0)
+@export_range(1.5, 5.0, 0.1) var wave_banner_hold_time: float = 2.6
+
+@onready var damage_vignette: ColorRect = $DamageVignette
 @onready var crosshair_control: Control = $CrosshairCanvas
+@onready var score_popup_layer: Control = $ScorePopupLayer
+@onready var headshot_banner: Label = $HeadshotLabel
+
+@onready var wave_banner_panel: PanelContainer = $WaveBannerPanel
+@onready var wave_banner_title: Label = $WaveBannerPanel/MarginContainer/VBox/WaveBannerTitle
+@onready var wave_banner_subtitle: Label = $WaveBannerPanel/MarginContainer/VBox/WaveBannerSubtitle
+
+@onready var telemetry_label: Label = $TopLeftPanel/MarginContainer/TelemetryLabel
+@onready var credits_value_label: Label = $TopRightEconomyPanel/MarginContainer/VBox/CreditsValueLabel
+@onready var score_kills_label: Label = $TopRightEconomyPanel/MarginContainer/VBox/ScoreKillsLabel
+@onready var perk_badges_row: HBoxContainer = $TopRightEconomyPanel/MarginContainer/VBox/PerkBadgesRow
+
+@onready var interaction_prompt_panel: PanelContainer = $InteractionPromptPanel
+@onready var interaction_prompt_label: Label = $InteractionPromptPanel/MarginContainer/InteractionPromptLabel
+
+@onready var vitals_label: Label = $BottomLeftHealthPanel/MarginContainer/VBox/HeaderRow/VitalsLabel
+@onready var health_value_label: Label = $BottomLeftHealthPanel/MarginContainer/VBox/HeaderRow/HealthValueLabel
+@onready var health_bar: ProgressBar = $BottomLeftHealthPanel/MarginContainer/VBox/HealthBar
+
 @onready var weapon_name_label: Label = $BottomRightPanel/MarginContainer/VBoxContainer/WeaponNameLabel
 @onready var ammo_label: Label = $BottomRightPanel/MarginContainer/VBoxContainer/AmmoLabel
 @onready var reload_bar: ProgressBar = $BottomRightPanel/MarginContainer/VBoxContainer/ReloadBar
 @onready var slot_label: Label = $BottomRightPanel/MarginContainer/VBoxContainer/SlotLabel
-@onready var headshot_banner: Label = $HeadshotLabel
-@onready var telemetry_label: Label = $TopLeftPanel/MarginContainer/TelemetryLabel
 @onready var controls_label: Label = $BottomLeftControls
+
+@onready var downed_overlay: ColorRect = $DownedOverlay
+@onready var downed_stats_label: Label = $DownedOverlay/CenterPanel/MarginContainer/VBox/DownedStatsLabel
+@onready var downed_prompt_label: Label = $DownedOverlay/CenterPanel/MarginContainer/VBox/DownedPromptLabel
+
+const PLAYER_HURT_SFX: AudioStream = preload("res://assets/audio/sfx/player_hurt.mp3")
 
 var _spread_px: float = 16.0
 var _display_spread_px: float = 16.0
@@ -34,23 +71,63 @@ var _reload_remaining: float = 0.0
 var _is_reloading: bool = false
 var _is_gamepad: bool = false
 var _last_hit_text: String = "NONE"
+
 var _wave_active: bool = false
 var _wave_number: int = 0
 var _wave_enemies_remaining: int = 0
 var _wave_is_intermission: bool = false
 var _wave_intermission_secs: float = 0.0
 var _wave_is_boss: bool = false
+
+var _current_hp: float = 100.0
+var _max_hp: float = 100.0
+var _prev_hp: float = 100.0
+var _is_regenerating: bool = false
 var _last_damage_flash_timer: float = 0.0
 var _last_damage_taken: float = 0.0
-var _sfx_player_hurt: AudioStreamPlayer = null
+var _vignette_flash: float = 0.0
+var _vignette_pulse_time: float = 0.0
+var _vignette_material: ShaderMaterial = null
+var _hp_fill_style: StyleBoxFlat = null
+var _prompt_style: StyleBoxFlat = null
+var _banner_style: StyleBoxFlat = null
 
-const PLAYER_HURT_SFX: AudioStream = preload("res://assets/audio/sfx/player_hurt.mp3")
+var _current_slot_index: int = 0
+var _unlocked_slots: Array[bool] = [true, true, true]
+var _popup_lane_index: int = 0
+var _banner_tween: Tween = null
+var _credits_tween: Tween = null
+
+var _sfx_player_hurt: AudioStreamPlayer = null
+var _sfx_heartbeat: AudioStreamPlayer = null
+var _heartbeat_timer: float = 0.0
 
 
 func _ready() -> void:
 	reload_bar.visible = false
 	headshot_banner.visible = false
+	wave_banner_panel.visible = false
+	interaction_prompt_panel.visible = false
+	downed_overlay.visible = false
 
+	_vignette_material = damage_vignette.material as ShaderMaterial
+	if health_bar != null:
+		var fill_box: StyleBox = health_bar.get_theme_stylebox("fill")
+		if fill_box is StyleBoxFlat:
+			_hp_fill_style = (fill_box as StyleBoxFlat).duplicate() as StyleBoxFlat
+			health_bar.add_theme_stylebox_override("fill", _hp_fill_style)
+	if interaction_prompt_panel != null:
+		var p_box: StyleBox = interaction_prompt_panel.get_theme_stylebox("panel")
+		if p_box is StyleBoxFlat:
+			_prompt_style = (p_box as StyleBoxFlat).duplicate() as StyleBoxFlat
+			interaction_prompt_panel.add_theme_stylebox_override("panel", _prompt_style)
+	if wave_banner_panel != null:
+		var b_box: StyleBox = wave_banner_panel.get_theme_stylebox("panel")
+		if b_box is StyleBoxFlat:
+			_banner_style = (b_box as StyleBoxFlat).duplicate() as StyleBoxFlat
+			wave_banner_panel.add_theme_stylebox_override("panel", _banner_style)
+
+	# M1 / M3 Signals
 	Events.weapon_switched.connect(_on_weapon_switched)
 	Events.weapon_ammo_changed.connect(_on_weapon_ammo_changed)
 	Events.weapon_reload_started.connect(_on_reload_started)
@@ -63,6 +140,18 @@ func _ready() -> void:
 	Events.wave_status_updated.connect(_on_wave_status_updated)
 	Events.player_damaged.connect(_on_player_damaged)
 
+	# M4 Economy, Health, Terminal & Wave Banner Signals
+	Events.points_changed.connect(_on_points_changed)
+	Events.score_popup_requested.connect(_on_score_popup_requested)
+	Events.player_health_changed.connect(_on_player_health_changed)
+	Events.player_died.connect(_on_player_died)
+	Events.interaction_prompt_changed.connect(_on_interaction_prompt_changed)
+	Events.perk_acquired.connect(_on_perk_acquired)
+	Events.wave_changed.connect(_on_wave_changed)
+	Events.wave_cleared.connect(_on_wave_cleared)
+	Events.weapon_loadout_changed.connect(_on_weapon_loadout_changed)
+	Events.run_state_reset.connect(_on_run_state_reset)
+
 	_sfx_player_hurt = AudioStreamPlayer.new()
 	_sfx_player_hurt.name = "SfxPlayerHurt"
 	_sfx_player_hurt.stream = PLAYER_HURT_SFX
@@ -70,9 +159,66 @@ func _ready() -> void:
 	_sfx_player_hurt.max_polyphony = 3
 	add_child(_sfx_player_hurt)
 
+	if low_health_heartbeat_sfx != null:
+		_sfx_heartbeat = AudioStreamPlayer.new()
+		_sfx_heartbeat.name = "SfxHeartbeat"
+		_sfx_heartbeat.stream = low_health_heartbeat_sfx
+		_sfx_heartbeat.volume_db = -6.0
+		add_child(_sfx_heartbeat)
+
 	_is_gamepad = Input.get_connected_joypads().size() > 0
 	_update_controls_hint()
+	_refresh_economy_panel()
+	_rebuild_perk_badges()
+	_update_health_ui()
 	crosshair_control.draw.connect(_draw_crosshair)
+
+
+func _exit_tree() -> void:
+	if Events == null:
+		return
+	if Events.weapon_switched.is_connected(_on_weapon_switched):
+		Events.weapon_switched.disconnect(_on_weapon_switched)
+	if Events.weapon_ammo_changed.is_connected(_on_weapon_ammo_changed):
+		Events.weapon_ammo_changed.disconnect(_on_weapon_ammo_changed)
+	if Events.weapon_reload_started.is_connected(_on_reload_started):
+		Events.weapon_reload_started.disconnect(_on_reload_started)
+	if Events.weapon_reload_finished.is_connected(_on_reload_finished):
+		Events.weapon_reload_finished.disconnect(_on_reload_finished)
+	if Events.weapon_ads_changed.is_connected(_on_ads_changed):
+		Events.weapon_ads_changed.disconnect(_on_ads_changed)
+	if Events.crosshair_spread_updated.is_connected(_on_crosshair_spread_updated):
+		Events.crosshair_spread_updated.disconnect(_on_crosshair_spread_updated)
+	if Events.hit_registered.is_connected(_on_hit_registered):
+		Events.hit_registered.disconnect(_on_hit_registered)
+	if Events.aim_assist_target_changed.is_connected(_on_aim_assist_target_changed):
+		Events.aim_assist_target_changed.disconnect(_on_aim_assist_target_changed)
+	if Events.input_device_changed.is_connected(_on_input_device_changed):
+		Events.input_device_changed.disconnect(_on_input_device_changed)
+	if Events.wave_status_updated.is_connected(_on_wave_status_updated):
+		Events.wave_status_updated.disconnect(_on_wave_status_updated)
+	if Events.player_damaged.is_connected(_on_player_damaged):
+		Events.player_damaged.disconnect(_on_player_damaged)
+	if Events.points_changed.is_connected(_on_points_changed):
+		Events.points_changed.disconnect(_on_points_changed)
+	if Events.score_popup_requested.is_connected(_on_score_popup_requested):
+		Events.score_popup_requested.disconnect(_on_score_popup_requested)
+	if Events.player_health_changed.is_connected(_on_player_health_changed):
+		Events.player_health_changed.disconnect(_on_player_health_changed)
+	if Events.player_died.is_connected(_on_player_died):
+		Events.player_died.disconnect(_on_player_died)
+	if Events.interaction_prompt_changed.is_connected(_on_interaction_prompt_changed):
+		Events.interaction_prompt_changed.disconnect(_on_interaction_prompt_changed)
+	if Events.perk_acquired.is_connected(_on_perk_acquired):
+		Events.perk_acquired.disconnect(_on_perk_acquired)
+	if Events.wave_changed.is_connected(_on_wave_changed):
+		Events.wave_changed.disconnect(_on_wave_changed)
+	if Events.wave_cleared.is_connected(_on_wave_cleared):
+		Events.wave_cleared.disconnect(_on_wave_cleared)
+	if Events.weapon_loadout_changed.is_connected(_on_weapon_loadout_changed):
+		Events.weapon_loadout_changed.disconnect(_on_weapon_loadout_changed)
+	if Events.run_state_reset.is_connected(_on_run_state_reset):
+		Events.run_state_reset.disconnect(_on_run_state_reset)
 
 
 func _process(delta: float) -> void:
@@ -91,10 +237,12 @@ func _process(delta: float) -> void:
 	if _last_damage_flash_timer > 0.0:
 		_last_damage_flash_timer = maxf(0.0, _last_damage_flash_timer - delta)
 
+	_update_damage_vignette(delta)
+
 	var fps: int = Engine.get_frames_per_second()
 	var mode_str: String = "GAMEPAD" if _is_gamepad else "MOUSE + KB"
 	var assist_str: String = "HEAD LOCK" if _is_head_aligned else ("TARGET LOCK" if _has_assist_target else "READY")
-	var header_line: String = "BREACHPOINT: SAIZU — M1 RANGE"
+	var header_line: String = "BREACHPOINT: SAIZU — CALIBRATION RANGE"
 	if _wave_active:
 		var boss_tag: String = " [BOSS]" if _wave_is_boss else ""
 		if _wave_is_intermission:
@@ -112,6 +260,9 @@ func _process(delta: float) -> void:
 
 
 func _draw_crosshair() -> void:
+	if downed_overlay.visible:
+		return
+
 	var center: Vector2 = crosshair_control.size * 0.5
 	var col: Color = normal_color
 	if _is_head_aligned:
@@ -149,16 +300,243 @@ func _draw_crosshair() -> void:
 		crosshair_control.draw_line(center + Vector2(outer, outer), center + Vector2(inner, inner), hm_col, hm_width)
 
 
+func _update_damage_vignette(delta: float) -> void:
+	_vignette_flash = maxf(0.0, _vignette_flash - delta * 2.4)
+
+	var hp_ratio: float = clampf(_current_hp / maxf(_max_hp, 1.0), 0.0, 1.0)
+	var low_intensity: float = 0.0
+
+	if hp_ratio < low_health_threshold:
+		var severity: float = clampf((low_health_threshold - hp_ratio) / maxf(low_health_threshold, 0.05), 0.0, 1.0)
+		var pulse_speed: float = lerpf(low_health_pulse_speed * 0.7, low_health_pulse_speed * 1.45, severity)
+		_vignette_pulse_time += delta * pulse_speed
+		var pulse: float = 0.72 + 0.28 * sin(_vignette_pulse_time)
+		low_intensity = severity * pulse
+
+		if _sfx_heartbeat != null and not GameState.is_player_dead and hp_ratio < 0.35:
+			_heartbeat_timer -= delta
+			if _heartbeat_timer <= 0.0:
+				_heartbeat_timer = lerpf(0.95, 0.55, severity)
+				_sfx_heartbeat.play()
+	else:
+		_vignette_pulse_time = 0.0
+		_heartbeat_timer = 0.0
+
+	if GameState.is_player_dead:
+		low_intensity = 0.92
+
+	if _vignette_material != null:
+		_vignette_material.set_shader_parameter("intensity", low_intensity)
+		_vignette_material.set_shader_parameter("flash_amount", _vignette_flash)
+
+	# Pulse low-HP bar subtly when critical
+	if _hp_fill_style != null and hp_ratio < 0.32 and not GameState.is_player_dead:
+		var pulse_red: float = 0.72 + 0.28 * sin(_vignette_pulse_time * 1.2)
+		_hp_fill_style.bg_color = Color(1.0, 0.18 * pulse_red, 0.16 * pulse_red, 1.0)
+
+
+func _refresh_economy_panel() -> void:
+	credits_value_label.text = "%d PTS" % GameState.credits
+	score_kills_label.text = "SCORE: %d   |   KILLS: %d" % [GameState.score, GameState.kills]
+
+
+func _rebuild_perk_badges() -> void:
+	for child: Node in perk_badges_row.get_children():
+		child.queue_free()
+
+	var owned_perks: Array[StringName] = GameState.get_active_perk_ids()
+	for perk_id: StringName in owned_perks:
+		var badge: PanelContainer = PanelContainer.new()
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+		var style: StyleBoxFlat = StyleBoxFlat.new()
+		style.bg_color = Color(0.06, 0.22, 0.17, 0.9)
+		style.border_color = Color(0.26, 1.0, 0.7, 0.92)
+		style.set_border_width_all(1)
+		style.set_corner_radius_all(4)
+		style.content_margin_left = 8.0
+		style.content_margin_right = 8.0
+		style.content_margin_top = 3.0
+		style.content_margin_bottom = 3.0
+		badge.add_theme_stylebox_override("panel", style)
+
+		var lbl: Label = Label.new()
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lbl.add_theme_font_size_override("font_size", 12)
+		lbl.add_theme_color_override("font_color", Color(0.68, 1.0, 0.86, 1.0))
+		match perk_id:
+			GameState.PERK_RAPID_RELOAD:
+				lbl.text = "RAPID RELOAD"
+			GameState.PERK_OVERDRIVE_SPEED:
+				lbl.text = "OVERDRIVE"
+			GameState.PERK_ARMOR_PLATING:
+				lbl.text = "ARMOR +50"
+			_:
+				lbl.text = GameState.get_perk_display_name(perk_id)
+
+		badge.add_child(lbl)
+		perk_badges_row.add_child(badge)
+
+
+func _update_health_ui() -> void:
+	health_bar.max_value = maxf(_max_hp, 1.0)
+	health_bar.value = clampf(_current_hp, 0.0, _max_hp)
+	var hp_ratio: float = clampf(_current_hp / maxf(_max_hp, 1.0), 0.0, 1.0)
+
+	var regen_tag: String = "  [REGEN]" if _is_regenerating else ""
+	vitals_label.text = "AEGIS VITALS%s" % regen_tag
+	health_value_label.text = "%.0f / %.0f HP" % [ceilf(_current_hp), _max_hp]
+
+	if _hp_fill_style != null:
+		if hp_ratio < 0.32:
+			_hp_fill_style.bg_color = Color(1.0, 0.22, 0.18, 1.0)
+		elif hp_ratio < low_health_threshold:
+			_hp_fill_style.bg_color = Color(1.0, 0.72, 0.22, 1.0)
+		elif GameState.has_perk(GameState.PERK_ARMOR_PLATING):
+			_hp_fill_style.bg_color = Color(0.28, 0.94, 1.0, 1.0)
+		else:
+			_hp_fill_style.bg_color = Color(0.22, 0.88, 0.72, 1.0)
+
+
+func _update_slot_label() -> void:
+	var labels: Array[String] = ["PISTOL", "RIFLE", "SHOTGUN"]
+	var parts: Array[String] = []
+	for i: int in range(labels.size()):
+		var unlocked: bool = i < _unlocked_slots.size() and _unlocked_slots[i]
+		if not unlocked:
+			parts.append("[%d] LOCKED" % (i + 1))
+		elif i == _current_slot_index:
+			parts.append("▶ [%d] %s" % [i + 1, labels[i]])
+		else:
+			parts.append("[%d] %s" % [i + 1, labels[i]])
+	slot_label.text = "   ".join(parts)
+
+
+func _spawn_score_popup(points: int, label_text: String, is_special: bool) -> void:
+	if not is_inside_tree() or score_popup_layer == null:
+		return
+
+	var lbl: Label = Label.new()
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.text = "+%d %s" % [points, label_text] if not label_text.is_empty() else "+%d" % points
+
+	var font_sz: int = 24 if is_special else (20 if points >= 60 else 16)
+	lbl.add_theme_font_size_override("font_size", font_sz)
+	lbl.add_theme_constant_override("outline_size", 5)
+	lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.05, 0.9))
+
+	var col: Color = Color(0.95, 0.98, 1.0, 0.95)
+	if label_text.contains("BRUTE"):
+		col = Color(1.0, 0.36, 0.24, 1.0)
+	elif label_text.contains("HEADSHOT"):
+		col = Color(1.0, 0.84, 0.22, 1.0)
+	elif label_text.contains("WAVE"):
+		col = Color(0.32, 1.0, 0.68, 1.0)
+	elif points >= 60:
+		col = Color(1.0, 0.94, 0.58, 1.0)
+	lbl.add_theme_color_override("font_color", col)
+
+	score_popup_layer.add_child(lbl)
+
+	# Stagger across 4 clean vertical lanes to the right of the crosshair so rapid hits never stack unreadably
+	var viewport_size: Vector2 = score_popup_layer.size
+	var lane: int = _popup_lane_index % 4
+	_popup_lane_index += 1
+	var start_pos: Vector2 = Vector2(
+		viewport_size.x * 0.5 + 78.0 + float(lane % 2) * 14.0,
+		viewport_size.y * 0.5 - 32.0 + float(lane) * 24.0
+	)
+	lbl.position = start_pos
+	lbl.scale = Vector2(1.22, 1.22) if is_special else Vector2(1.06, 1.06)
+
+	var duration: float = 1.05 if is_special else 0.72
+	var tween: Tween = lbl.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(lbl, "position:y", start_pos.y - (58.0 if is_special else 38.0), duration).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tween.tween_property(lbl, "scale", Vector2.ONE, 0.16).set_ease(Tween.EASE_OUT)
+	tween.tween_property(lbl, "modulate:a", 0.0, duration * 0.45).set_delay(duration * 0.55)
+	tween.chain().tween_callback(lbl.queue_free)
+
+
+func _show_wave_banner(title_text: String, subtitle_text: String, accent: Color) -> void:
+	if not is_inside_tree():
+		return
+	if _banner_tween != null and _banner_tween.is_valid():
+		_banner_tween.kill()
+
+	wave_banner_title.text = title_text
+	wave_banner_subtitle.text = subtitle_text
+	wave_banner_subtitle.add_theme_color_override("font_color", accent)
+	if _banner_style != null:
+		_banner_style.border_color = accent
+
+	wave_banner_panel.visible = true
+	wave_banner_panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	wave_banner_panel.position.y = 8.0
+
+	_banner_tween = create_tween()
+	_banner_tween.set_parallel(true)
+	_banner_tween.tween_property(wave_banner_panel, "modulate:a", 1.0, 0.28).set_ease(Tween.EASE_OUT)
+	_banner_tween.tween_property(wave_banner_panel, "position:y", 28.0, 0.32).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	_banner_tween.set_parallel(false)
+	_banner_tween.tween_interval(wave_banner_hold_time)
+	_banner_tween.tween_property(wave_banner_panel, "modulate:a", 0.0, 0.45).set_ease(Tween.EASE_IN)
+	_banner_tween.tween_callback(func() -> void: wave_banner_panel.visible = false)
+
+
+func _get_wave_banner_copy(wave_num: int) -> Dictionary:
+	match wave_num:
+		1:
+			return {
+				"title": "WAVE 1 — CONTAINMENT BREACH",
+				"subtitle": "NEUTRALIZE HOSTILES TO EARN ENERGY CREDITS",
+				"accent": banner_normal_color,
+			}
+		2:
+			return {
+				"title": "WAVE 2 — ESCALATION",
+				"subtitle": "FASTER CONSTRUCTS DETECTED  //  UPGRADE AT ARMORY BAY",
+				"accent": banner_normal_color,
+			}
+		3:
+			return {
+				"title": "WAVE 3 — CONTAINMENT FAILING",
+				"subtitle": "SPRINTERS INBOUND  //  OVERCLOCK STATION ONLINE",
+				"accent": Color(1.0, 0.78, 0.26, 1.0),
+			}
+		4:
+			return {
+				"title": "WAVE 4 — SWARM SURGE",
+				"subtitle": "HOLD THE COURTYARD PERIMETER",
+				"accent": Color(1.0, 0.56, 0.22, 1.0),
+			}
+		5:
+			return {
+				"title": "WAVE 5 — ARMORED BRUTE DETECTED",
+				"subtitle": "HIGH-THREAT BOSS UNIT  //  AIM FOR THE HEAD (+500 PTS)",
+				"accent": banner_boss_color,
+			}
+		_:
+			return {
+				"title": "WAVE %d — ENDLESS BREACH" % wave_num,
+				"subtitle": "ARMORED BRUTES & SPRINTERS ACTIVE  //  SURVIVE",
+				"accent": banner_boss_color,
+			}
+
+
 func _on_weapon_switched(weapon_name: String, slot_index: int, ammo_in_mag: int, ammo_reserve: int, _mag_size: int) -> void:
+	_current_slot_index = slot_index
 	weapon_name_label.text = weapon_name
 	ammo_label.text = "%02d / %03d" % [ammo_in_mag, ammo_reserve]
 	_is_reloading = false
 	reload_bar.visible = false
+	_update_slot_label()
 
-	var p1: String = "[1] PISTOL" if slot_index != 0 else "▶ [1] PISTOL"
-	var p2: String = "[2] RIFLE" if slot_index != 1 else "▶ [2] RIFLE"
-	var p3: String = "[3] SHOTGUN" if slot_index != 2 else "▶ [3] SHOTGUN"
-	slot_label.text = "%s   %s   %s" % [p1, p2, p3]
+
+func _on_weapon_loadout_changed(unlocked_slots: Array[bool]) -> void:
+	_unlocked_slots.clear()
+	_unlocked_slots.assign(unlocked_slots)
+	_update_slot_label()
 
 
 func _on_weapon_ammo_changed(ammo_in_mag: int, ammo_reserve: int, _mag_size: int) -> void:
@@ -226,17 +604,123 @@ func _on_wave_status_updated(
 	_wave_is_boss = is_boss_wave
 
 
+func _on_wave_changed(wave_number: int) -> void:
+	var copy: Dictionary = _get_wave_banner_copy(wave_number)
+	_show_wave_banner(
+		str(copy["title"]),
+		str(copy["subtitle"]),
+		copy["accent"] as Color
+	)
+
+
+func _on_wave_cleared(wave_number: int, bonus_points: int) -> void:
+	_show_wave_banner(
+		"WAVE %d CLEARED  +%d PTS" % [wave_number, bonus_points],
+		"REARM AT TERMINALS BEFORE NEXT BREACH",
+		banner_clear_color
+	)
+
+
+func _on_points_changed(_new_total: int, delta: int) -> void:
+	if not is_inside_tree():
+		return
+	_refresh_economy_panel()
+	if delta == 0:
+		return
+
+	if _credits_tween != null and _credits_tween.is_valid():
+		_credits_tween.kill()
+
+	var flash_col: Color = Color(0.42, 1.0, 0.72, 1.0) if delta > 0 else Color(1.0, 0.48, 0.32, 1.0)
+	credits_value_label.add_theme_color_override("font_color", flash_col)
+	_credits_tween = create_tween()
+	_credits_tween.tween_method(
+		func(c: Color) -> void: credits_value_label.add_theme_color_override("font_color", c),
+		flash_col,
+		Color(1.0, 0.88, 0.34, 1.0),
+		0.32
+	)
+
+
+func _on_score_popup_requested(points: int, label_text: String, is_special: bool, _world_position: Vector3) -> void:
+	_spawn_score_popup(points, label_text, is_special)
+
+
+func _on_perk_acquired(_perk_id: StringName, perk_display_name: String) -> void:
+	_rebuild_perk_badges()
+	_update_health_ui()
+	_show_wave_banner(
+		"OVERCLOCK ONLINE — %s" % perk_display_name,
+		"SYSTEM ENHANCEMENT ACTIVE",
+		banner_clear_color
+	)
+
+
 func _on_player_damaged(amount: float) -> void:
 	_last_damage_taken = amount
 	_last_damage_flash_timer = 0.85
+	_vignette_flash = 1.0
 	if _sfx_player_hurt != null:
 		_sfx_player_hurt.volume_db = player_hurt_volume_db
 		_sfx_player_hurt.pitch_scale = randf_range(0.94, 1.06)
 		_sfx_player_hurt.play()
 
 
+func _on_player_health_changed(current_hp: float, max_hp: float) -> void:
+	_is_regenerating = current_hp > _prev_hp + 0.01 and current_hp < max_hp
+	_prev_hp = current_hp
+	_current_hp = current_hp
+	_max_hp = max_hp
+	_update_health_ui()
+
+
+func _on_player_died() -> void:
+	interaction_prompt_panel.visible = false
+	headshot_banner.visible = false
+	downed_stats_label.text = "WAVE %d   |   SCORE: %d   |   KILLS: %d   |   HEADSHOTS: %d" % [
+		maxi(GameState.current_wave, 1),
+		GameState.score,
+		GameState.kills,
+		GameState.headshots,
+	]
+	downed_prompt_label.text = (
+		"DOWNED — PRESS [A] TO RESTART"
+		if _is_gamepad
+		else "DOWNED — PRESS [R] OR [A] TO RESTART"
+	)
+	downed_overlay.visible = true
+
+
+func _on_interaction_prompt_changed(is_visible: bool, prompt_text: String, can_afford: bool) -> void:
+	interaction_prompt_panel.visible = is_visible and not downed_overlay.visible
+	if not is_visible:
+		return
+
+	interaction_prompt_label.text = prompt_text
+	var accent: Color = prompt_affordable_color if can_afford else prompt_unaffordable_color
+	var text_col: Color = Color(0.94, 0.99, 1.0, 1.0) if can_afford else Color(1.0, 0.42, 0.36, 1.0)
+	interaction_prompt_label.add_theme_color_override("font_color", text_col)
+	if _prompt_style != null:
+		_prompt_style.border_color = accent
+
+
+func _on_run_state_reset() -> void:
+	downed_overlay.visible = false
+	interaction_prompt_panel.visible = false
+	_vignette_flash = 0.0
+	_is_regenerating = false
+	_refresh_economy_panel()
+	_rebuild_perk_badges()
+
+
 func _update_controls_hint() -> void:
 	if _is_gamepad:
-		controls_label.text = "LS: Move | L3: Sprint | RS: Aim | LT: ADS | RT: Fire | X: Reload | Y / LB / RB: Swap | A: Jump | B: Crouch"
+		controls_label.text = "LS: Move | L3: Sprint | RS: Aim | LT: ADS | RT: Fire | X: Reload / Buy | Y / LB / RB: Swap | A: Jump | B: Crouch"
 	else:
-		controls_label.text = "WASD: Move | Shift: Sprint | RMB: ADS | LMB: Fire | R: Reload | 1-3 / Q / Wheel: Swap | Space: Jump | Ctrl: Crouch | ESC: Cursor"
+		controls_label.text = "WASD: Move | Shift: Sprint | RMB: ADS | LMB: Fire | R: Reload | E: Buy/Interact | 1-3 / Q / Wheel: Swap | Space: Jump | Ctrl: Crouch"
+	if downed_overlay.visible:
+		downed_prompt_label.text = (
+			"DOWNED — PRESS [A] TO RESTART"
+			if _is_gamepad
+			else "DOWNED — PRESS [R] OR [A] TO RESTART"
+		)

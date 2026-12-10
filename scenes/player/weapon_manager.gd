@@ -41,6 +41,7 @@ extends Node3D
 var current_index: int = 0
 var ads_progress: float = 0.0
 var is_reloading: bool = false
+var is_input_locked: bool = false
 
 var _player: PlayerController = null
 var _camera: Camera3D = null
@@ -51,6 +52,7 @@ var _unlocked: Array[bool] = []
 
 var _fire_cooldown: float = 0.0
 var _reload_timer: float = 0.0
+var _reload_duration_current: float = 1.0
 var _swap_timer: float = 0.0
 var _muzzle_timer: float = 0.0
 var _current_bloom_deg: float = 0.0
@@ -135,6 +137,7 @@ func _emit_current_weapon_state() -> void:
 	if weapons.is_empty():
 		return
 	var w: WeaponData = weapons[current_index]
+	Events.weapon_loadout_changed.emit(get_unlocked_slots())
 	Events.weapon_switched.emit(
 		w.weapon_name,
 		current_index,
@@ -142,6 +145,48 @@ func _emit_current_weapon_state() -> void:
 		_reserve_ammo[current_index],
 		w.mag_size
 	)
+
+
+func set_input_locked(locked: bool) -> void:
+	is_input_locked = locked
+	if locked and is_reloading:
+		is_reloading = false
+		_reload_timer = 0.0
+		sfx_reload.stop()
+
+
+func is_weapon_unlocked(index: int) -> bool:
+	if index < 0 or index >= _unlocked.size():
+		return false
+	return _unlocked[index]
+
+
+func get_unlocked_slots() -> Array[bool]:
+	var slots: Array[bool] = []
+	slots.assign(_unlocked)
+	return slots
+
+
+func get_weapon_name(index: int) -> String:
+	if index < 0 or index >= weapons.size() or weapons[index] == null:
+		return ""
+	return weapons[index].weapon_name
+
+
+func is_current_weapon_ammo_full() -> bool:
+	if weapons.is_empty():
+		return true
+	var w: WeaponData = weapons[current_index]
+	return _mag_ammo[current_index] >= w.mag_size and _reserve_ammo[current_index] >= w.max_reserve
+
+
+func set_arena_pistol_only_loadout() -> void:
+	if weapons.is_empty():
+		return
+	for i: int in range(_unlocked.size()):
+		_unlocked[i] = (i == 0)
+	equip_weapon(0, true)
+	Events.weapon_loadout_changed.emit(get_unlocked_slots())
 
 
 func refill_current_weapon_ammo() -> void:
@@ -157,6 +202,11 @@ func unlock_weapon(index: int, auto_equip: bool = true) -> void:
 	if index < 0 or index >= weapons.size():
 		return
 	_unlocked[index] = true
+	var w: WeaponData = weapons[index]
+	_mag_ammo[index] = w.mag_size
+	_reserve_ammo[index] = w.max_reserve
+	Events.weapon_loadout_changed.emit(get_unlocked_slots())
+	Events.weapon_unlocked.emit(index, w.weapon_name)
 	if auto_equip:
 		equip_weapon(index, false)
 
@@ -231,6 +281,9 @@ func _clean_viewmodel_subtree(root: Node, hide_keywords: PackedStringArray) -> v
 
 
 func _handle_weapon_inputs() -> void:
+	if is_input_locked:
+		return
+
 	# Direct slot keys / D-pad
 	if Input.is_action_just_pressed("weapon_slot_1"):
 		equip_weapon(0)
@@ -244,7 +297,15 @@ func _handle_weapon_inputs() -> void:
 		_cycle_weapon(-1)
 
 	if Input.is_action_just_pressed("reload"):
-		_try_start_reload()
+		# On Gamepad, [X] / [Square] is shared between Interact and Reload:
+		# prioritize nearby terminal interaction so buying never accidentally starts a reload.
+		var gamepad_interacting: bool = (
+			_player != null
+			and _player.is_using_gamepad
+			and (GameState.has_active_interactable() or GameState.was_interact_consumed_this_frame())
+		)
+		if not gamepad_interacting:
+			_try_start_reload()
 
 	var w: WeaponData = get_current_weapon()
 	if w == null:
@@ -422,13 +483,15 @@ func _try_start_reload() -> void:
 		return
 
 	is_reloading = true
-	_reload_timer = w.reload_time
+	var reload_mult: float = GameState.get_reload_time_multiplier()
+	_reload_duration_current = maxf(0.25, w.reload_time * reload_mult)
+	_reload_timer = _reload_duration_current
 	if w.reload_sfx != null:
 		sfx_reload.stream = w.reload_sfx
-		sfx_reload.pitch_scale = 1.0
+		sfx_reload.pitch_scale = clampf(1.0 / maxf(reload_mult, 0.5), 1.0, 1.45)
 		sfx_reload.play()
 
-	Events.weapon_reload_started.emit(w.reload_time)
+	Events.weapon_reload_started.emit(_reload_duration_current)
 
 
 func _finish_reload() -> void:
@@ -487,7 +550,7 @@ func _update_procedural_pose(delta: float) -> void:
 	if w == null:
 		return
 
-	var wants_ads: bool = Input.is_action_pressed("ads") and not is_reloading and _swap_timer <= 0.0
+	var wants_ads: bool = not is_input_locked and Input.is_action_pressed("ads") and not is_reloading and _swap_timer <= 0.0
 	var target_ads: float = 1.0 if wants_ads else 0.0
 	ads_progress = lerpf(ads_progress, target_ads, clampf(w.ads_speed * delta, 0.0, 1.0))
 
@@ -528,7 +591,7 @@ func _update_procedural_pose(delta: float) -> void:
 	var reload_pos: Vector3 = Vector3.ZERO
 	var reload_rot: Vector3 = Vector3.ZERO
 	if is_reloading:
-		var t_norm: float = 1.0 - clampf(_reload_timer / maxf(w.reload_time, 0.05), 0.0, 1.0)
+		var t_norm: float = 1.0 - clampf(_reload_timer / maxf(_reload_duration_current, 0.05), 0.0, 1.0)
 		var curve: float = sin(t_norm * PI)
 		reload_pos = Vector3(-0.06 * curve, -0.16 * curve, 0.04 * curve)
 		reload_rot = Vector3(-28.0 * curve, 18.0 * curve, 36.0 * curve)

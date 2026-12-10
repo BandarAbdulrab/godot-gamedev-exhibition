@@ -47,6 +47,7 @@ var _spawn_timer: float = 0.0
 var _current_spawn_interval: float = 1.4
 var _last_spawn_gate_index: int = -1
 var _status_broadcast_timer: float = 0.0
+var _paused_on_death: bool = false
 
 var _audio_wave_horn: AudioStreamPlayer = null
 var _audio_boss_alarm: AudioStreamPlayer = null
@@ -57,6 +58,7 @@ func _ready() -> void:
 	_rng.randomize()
 	_setup_audio_players()
 	_resolve_arena_references()
+	Events.player_died.connect(_on_player_died)
 
 	# Prewarm regular + boss animation caches once after startup so Wave 5 never hitches
 	call_deferred("_prewarm_animation_caches")
@@ -66,7 +68,15 @@ func _ready() -> void:
 		_begin_intermission(initial_start_delay)
 
 
+func _exit_tree() -> void:
+	if Events != null and Events.player_died.is_connected(_on_player_died):
+		Events.player_died.disconnect(_on_player_died)
+
+
 func _process(delta: float) -> void:
+	if _paused_on_death:
+		return
+
 	if _player == null or not is_instance_valid(_player):
 		_find_player()
 
@@ -91,7 +101,8 @@ func _process(delta: float) -> void:
 			_spawn_enemy_entry(next_entry)
 			_spawn_timer = _current_spawn_interval * _rng.randf_range(0.82, 1.18)
 	elif _active_enemies.is_empty() and current_wave > 0:
-		# Wave cleared! Begin 5-second intermission before next wave
+		# Wave cleared! Award wave bonus and begin intermission before next wave
+		Events.wave_cleared.emit(current_wave, GameState.points_wave_clear_bonus)
 		_begin_intermission(intermission_duration)
 
 
@@ -290,6 +301,10 @@ func _on_enemy_tree_exited(enemy: EnemyBase) -> void:
 	if _active_enemies.has(enemy):
 		_active_enemies.erase(enemy)
 		_broadcast_wave_status()
+
+
+func _on_player_died() -> void:
+	_paused_on_death = true
 
 
 func _prune_invalid_enemies() -> void:

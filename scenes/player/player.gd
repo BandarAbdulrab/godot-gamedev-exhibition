@@ -39,6 +39,12 @@ extends CharacterBody3D
 @export_range(0.0, 12.0, 0.5) var sprint_fov_bonus: float = 5.0
 @export_range(4.0, 20.0, 0.5) var recoil_recovery_speed: float = 11.0
 
+@export_group("Health & Regeneration")
+@export_range(50.0, 300.0, 5.0) var base_max_hp: float = 100.0
+@export_range(1.0, 10.0, 0.25) var health_regen_delay: float = 4.0
+@export_range(5.0, 60.0, 1.0) var health_regen_rate: float = 22.0
+@export_range(0.0, 0.5, 0.02) var damage_invuln_window: float = 0.20
+
 @onready var head: Node3D = $Head
 @onready var camera: Camera3D = $Head/Camera3D
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
@@ -51,6 +57,9 @@ var is_crouching: bool = false
 var is_ads: bool = false
 var last_look_input: Vector2 = Vector2.ZERO
 var current_move_ratio: float = 0.0
+var max_hp: float = 100.0
+var current_hp: float = 100.0
+var is_dead: bool = false
 
 var _pitch_rad: float = 0.0
 var _recoil_offset_rad: Vector2 = Vector2.ZERO # x = yaw, y = pitch
@@ -62,6 +71,10 @@ var _standing_capsule_height: float = 1.8
 var _base_gravity: float = 9.8
 var _mouse_captured: bool = true
 var _was_ads_last_frame: bool = false
+var _regen_delay_timer: float = 0.0
+var _damage_cooldown: float = 0.0
+var _death_restart_lockout: float = 0.0
+var _is_restarting: bool = false
 
 
 func _ready() -> void:
@@ -73,9 +86,29 @@ func _ready() -> void:
 	camera.fov = base_fov
 	_set_mouse_captured(true)
 
-	# Detect if a controller is already plugged in at launch
+	# Initialize player health & subscribe to M4 damage / perk signals
+	max_hp = base_max_hp + GameState.get_max_hp_bonus()
+	current_hp = max_hp
+	is_dead = false
+	Events.player_damaged.connect(_on_player_damaged)
+	Events.perk_acquired.connect(_on_perk_acquired)
+	call_deferred("_emit_initial_health")
+
+	# Detect if a controller is already plugged in at launch (or hot-plugged later)
+	if not Input.joy_connection_changed.is_connected(_on_joy_connection_changed):
+		Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	if Input.get_connected_joypads().size() > 0:
 		_set_input_device(true)
+
+
+func _exit_tree() -> void:
+	if Input.joy_connection_changed.is_connected(_on_joy_connection_changed):
+		Input.joy_connection_changed.disconnect(_on_joy_connection_changed)
+	if Events != null:
+		if Events.player_damaged.is_connected(_on_player_damaged):
+			Events.player_damaged.disconnect(_on_player_damaged)
+		if Events.perk_acquired.is_connected(_on_perk_acquired):
+			Events.perk_acquired.disconnect(_on_perk_acquired)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -90,7 +123,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_set_input_device(true)
 	elif event is InputEventJoypadMotion:
 		var joy_motion: InputEventJoypadMotion = event as InputEventJoypadMotion
-		if absf(joy_motion.axis_value) > 0.25:
+		if absf(joy_motion.axis_value) > 0.18:
 			_set_input_device(true)
 
 	# Toggle mouse capture with Escape / Pause for easy Inspector calibration
@@ -106,6 +139,25 @@ func _unhandled_input(event: InputEvent) -> void:
 			_set_mouse_captured(true)
 			get_viewport().set_input_as_handled()
 			return
+
+	# Temporary M4 downed restart shortcut (Press A / Start on Gamepad or R / Space on Keyboard)
+	if is_dead:
+		if _death_restart_lockout <= 0.0 and not _is_restarting:
+			var wants_restart: bool = false
+			if event.is_action_pressed("jump") or event.is_action_pressed("ui_accept"):
+				wants_restart = true
+			elif event is InputEventKey:
+				var key_ev: InputEventKey = event as InputEventKey
+				if key_ev.pressed and not key_ev.echo and key_ev.keycode == KEY_R:
+					wants_restart = true
+			elif event is InputEventJoypadButton:
+				var joy_ev: InputEventJoypadButton = event as InputEventJoypadButton
+				if joy_ev.pressed and (joy_ev.button_index == JOY_BUTTON_A or joy_ev.button_index == JOY_BUTTON_START):
+					wants_restart = true
+			if wants_restart:
+				get_viewport().set_input_as_handled()
+				_restart_current_run()
+		return
 
 	# Non-inverted mouse look
 	if _mouse_captured and event is InputEventMouseMotion:
@@ -127,6 +179,21 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if is_dead:
+		if _death_restart_lockout > 0.0:
+			_death_restart_lockout = maxf(0.0, _death_restart_lockout - delta)
+		elif not _is_restarting and (Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("reload")):
+			_restart_current_run()
+			return
+		velocity.x = lerpf(velocity.x, 0.0, clampf(10.0 * delta, 0.0, 1.0))
+		velocity.z = lerpf(velocity.z, 0.0, clampf(10.0 * delta, 0.0, 1.0))
+		if not is_on_floor():
+			velocity.y -= _base_gravity * gravity_multiplier * delta
+		move_and_slide()
+		return
+
+	_process_health_regen(delta)
+
 	is_ads = Input.is_action_pressed("ads")
 	if is_ads and not _was_ads_last_frame:
 		if aim_assist != null:
@@ -235,11 +302,13 @@ func _process_movement(delta: float) -> void:
 	else:
 		is_sprinting = Input.is_action_pressed("sprint") and forward_moving and not is_ads and not is_crouching
 
+	var speed_mult: float = GameState.get_move_speed_multiplier()
 	var target_speed: float = walk_speed
 	if is_crouching:
 		target_speed = crouch_speed
 	elif is_sprinting:
 		target_speed = sprint_speed
+	target_speed *= speed_mult
 	if is_ads:
 		target_speed *= ads_move_multiplier
 
@@ -256,7 +325,7 @@ func _process_movement(delta: float) -> void:
 	move_and_slide()
 
 	var horiz_speed: float = Vector2(velocity.x, velocity.z).length()
-	current_move_ratio = clampf(horiz_speed / maxf(sprint_speed, 0.1), 0.0, 1.0)
+	current_move_ratio = clampf(horiz_speed / maxf(sprint_speed * speed_mult, 0.1), 0.0, 1.0)
 
 
 func _process_crouch_and_head_bob(delta: float) -> void:
@@ -319,3 +388,81 @@ func _set_input_device(gamepad: bool) -> void:
 	if is_using_gamepad != gamepad:
 		is_using_gamepad = gamepad
 		Events.input_device_changed.emit(gamepad)
+
+
+func _on_joy_connection_changed(_device: int, connected: bool) -> void:
+	if connected:
+		_set_input_device(true)
+
+
+func _emit_initial_health() -> void:
+	if not is_inside_tree():
+		return
+	Events.player_health_changed.emit(current_hp, max_hp)
+
+
+func _on_player_damaged(amount: float) -> void:
+	if is_dead or amount <= 0.0 or _damage_cooldown > 0.0:
+		return
+
+	_damage_cooldown = damage_invuln_window
+	current_hp = maxf(0.0, current_hp - amount)
+	_regen_delay_timer = health_regen_delay
+	Events.player_health_changed.emit(current_hp, max_hp)
+
+	if current_hp <= 0.0:
+		_handle_player_death()
+
+
+func _process_health_regen(delta: float) -> void:
+	if _damage_cooldown > 0.0:
+		_damage_cooldown = maxf(0.0, _damage_cooldown - delta)
+
+	if current_hp >= max_hp:
+		return
+
+	if _regen_delay_timer > 0.0:
+		_regen_delay_timer = maxf(0.0, _regen_delay_timer - delta)
+		return
+
+	current_hp = minf(max_hp, current_hp + health_regen_rate * delta)
+	Events.player_health_changed.emit(current_hp, max_hp)
+
+
+func _on_perk_acquired(perk_id: StringName, _perk_display_name: String) -> void:
+	if is_dead:
+		return
+	if perk_id == GameState.PERK_ARMOR_PLATING:
+		var old_max: float = max_hp
+		max_hp = base_max_hp + GameState.get_max_hp_bonus()
+		var hp_gain: float = maxf(max_hp - old_max, GameState.armor_plating_bonus_hp)
+		current_hp = minf(max_hp, current_hp + hp_gain)
+		Events.player_health_changed.emit(current_hp, max_hp)
+
+
+func _handle_player_death() -> void:
+	is_dead = true
+	is_ads = false
+	is_sprinting = false
+	_sprint_toggled = false
+	_death_restart_lockout = 0.85
+	velocity = Vector3.ZERO
+
+	if aim_assist != null:
+		aim_assist.cancel_ads_snap()
+	if weapon_manager != null:
+		weapon_manager.set_input_locked(true)
+
+	Events.interaction_prompt_changed.emit(false, "", false)
+	Events.player_died.emit()
+
+
+func _restart_current_run() -> void:
+	if _is_restarting or not is_inside_tree():
+		return
+	_is_restarting = true
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return
+	GameState.reset_run()
+	tree.call_deferred("reload_current_scene")

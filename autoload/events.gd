@@ -20,11 +20,17 @@ signal aim_assist_target_changed(has_target: bool, is_head_aligned: bool)
 signal crosshair_spread_updated(spread_pixels: float)
 signal input_device_changed(is_gamepad: bool)
 
-# --- Player Health & Future Milestone Hooks (M3-M5) ---
+# --- Player Health & Economy / Wave Signals (M3-M5) ---
 signal player_health_changed(current_hp: float, max_hp: float)
 signal player_damaged(amount: float)
 signal player_died()
 signal points_changed(new_total: int, delta: int)
+signal score_popup_requested(points: int, label_text: String, is_special: bool, world_position: Vector3)
 signal wave_changed(wave_number: int)
+signal wave_cleared(wave_number: int, bonus_points: int)
 signal wave_status_updated(wave_number: int, enemies_remaining: int, is_intermission: bool, intermission_seconds: float, is_boss_wave: bool)
 signal interaction_prompt_changed(visible: bool, prompt_text: String, can_afford: bool)
+signal perk_acquired(perk_id: StringName, perk_display_name: String)
+signal weapon_unlocked(weapon_index: int, weapon_name: String)
+signal weapon_loadout_changed(unlocked_slots: Array[bool])
+signal run_state_reset()

@@ -20,6 +20,7 @@
 [ext_resource type="Material" path="res://resources/materials/mat_hologram_uin_logo.tres" id="17_mat_hologram"]
 [ext_resource type="Shader" uid="uid://dk7mb8s1jr4cs" path="res://shaders/night_overcast_sky.gdshader" id="18_sky_shader"]
 [ext_resource type="Script" uid="uid://b52e3fqw6ys3p" path="res://scripts/waves/wave_spawner.gd" id="19_wave_spawner"]
+[ext_resource type="PackedScene" path="res://scenes/arena/terminal_base.tscn" id="20_terminal_base"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_night_sky"]
 shader = ExtResource("18_sky_shader")
@@ -2153,6 +2154,26 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 11.5, 0, 21)
 
 [node name="Anchor_OverclockPerk" type="Marker3D" parent="TerminalAnchors" unique_id=1355172528]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.5, 0, -21)
+
+[node name="Terminals" type="Node3D" parent="."]
+
+[node name="Terminal_WeaponWallBuy" parent="Terminals" instance=ExtResource("20_terminal_base")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.5, 0, -21)
+terminal_mode = 0
+terminal_title = "ARMORY WALL-BUY"
+accent_color = Color(0.18, 0.86, 1, 1)
+
+[node name="Terminal_AmmoCrate" parent="Terminals" instance=ExtResource("20_terminal_base")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 11.5, 0, 21)
+terminal_mode = 1
+terminal_title = "AMMO RESUPPLY"
+accent_color = Color(1, 0.74, 0.24, 1)
+
+[node name="Terminal_OverclockPerk" parent="Terminals" instance=ExtResource("20_terminal_base")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.5, 0, -21)
+terminal_mode = 2
+terminal_title = "OVERCLOCK PERKS"
+accent_color = Color(0.22, 1, 0.68, 1)
 
 [node name="Enemies" type="Node3D" parent="." unique_id=1304710687]
 
