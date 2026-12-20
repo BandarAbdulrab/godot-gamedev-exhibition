@@ -94,8 +94,8 @@ A classic 2D retro platformer developed in **Godot Engine 4** using **GDScript**
 
 1. Clone this repository:
    ```bash
-   git clone https://github.com/BandarAbdulrab/2D-Platformer.git
-   cd 2D-Platformer/01-2d-platformer
+   git clone https://github.com/BandarAbdulrab/godot-gamedev-exhibition.git
+   cd godot-gamedev-exhibition/01-2d-platformer
    ```
 2. Open the **Godot Project Manager**.
 3. Click **Import**, browse to the cloned directory, select `project.godot`, and click **Import & Edit**.

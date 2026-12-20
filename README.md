@@ -67,7 +67,7 @@ Each numbered folder is a completely standalone Godot 4 project with its own `pr
 1. Install **[Godot Engine 4](https://godotengine.org/download)** (projects were built and tested on Godot 4.7).
 2. Clone this repository:
    ```bash
-   git clone https://github.com/BandarAbdulrab/2D-Platformer.git
+   git clone https://github.com/BandarAbdulrab/godot-gamedev-exhibition.git
    ```
 3. Open **Godot Project Manager** → click **Import** → select the `project.godot` file inside whichever game folder you want to run:
    * `01-2d-platformer/project.godot`
@@ -76,7 +76,9 @@ Each numbered folder is a completely standalone Godot 4 project with its own `pr
 4. Press **F5** to play!
 
 ### Playable Builds (No Godot Required)
-Exported binaries (Windows `.exe` and Android `.apk`) are excluded from Git tracking and distributed via **GitHub Releases** (check the **Releases** tab on the right side of this repository).
+Exported binaries (Windows `.exe` and Android `.apk`) are excluded from Git tracking and distributed via **[GitHub Releases (`v2.0.0-exhibition`)](https://github.com/BandarAbdulrab/godot-gamedev-exhibition/releases/tag/v2.0.0-exhibition)**:
+* **BREACHPOINT: SAIZU (Windows):** `BREACHPOINT_SAIZU.exe`
+* **Game Dev Saintek 3D (Windows & Android):** `GameDevSaintek3D.exe` / `GameDevSaintek3D.apk`
 
 ---
 
