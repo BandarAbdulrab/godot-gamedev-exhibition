@@ -9,8 +9,6 @@ Together, these three projects trace a full progression across the course: start
   <img src="showcase/exhibition-backdrop.jpg" alt="Kelompok 5 at Techno Creative Fest Backdrop" width="49%" />
 </p>
 
-https://drive.google.com/drive/folders/1fR3P7x3fo91_Aa4a9h6b5SLbo2RgMtmV
-
 ---
 
 ## Games in This Repository
