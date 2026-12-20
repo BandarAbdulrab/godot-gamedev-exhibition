@@ -1,0 +1,61 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scenes/main/main.gd" id="1_main_script"]
+[ext_resource type="PackedScene" path="res://scenes/ui/title_screen.tscn" id="2_title"]
+[ext_resource type="PackedScene" path="res://scenes/ui/game_over.tscn" id="3_gameover"]
+[ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="4_pause"]
+
+[node name="Main" type="Node"]
+process_mode = 3
+script = ExtResource("1_main_script")
+
+[node name="WorldContainer" type="Node3D" parent="."]
+process_mode = 1
+
+[node name="AttractCamera" type="Camera3D" parent="."]
+process_mode = 3
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 5.5, 13)
+fov = 62.0
+near = 0.08
+far = 250.0
+
+[node name="AudioManager" type="Node" parent="."]
+process_mode = 3
+
+[node name="BgmMenu" type="AudioStreamPlayer" parent="AudioManager"]
+process_mode = 3
+
+[node name="BgmCombat" type="AudioStreamPlayer" parent="AudioManager"]
+process_mode = 3
+
+[node name="SfxUiFocus" type="AudioStreamPlayer" parent="AudioManager"]
+process_mode = 3
+max_polyphony = 4
+
+[node name="SfxUiConfirm" type="AudioStreamPlayer" parent="AudioManager"]
+process_mode = 3
+max_polyphony = 3
+
+[node name="SfxUiHighscore" type="AudioStreamPlayer" parent="AudioManager"]
+process_mode = 3
+max_polyphony = 2
+
+[node name="TitleScreen" parent="." instance=ExtResource("2_title")]
+
+[node name="GameOverScreen" parent="." instance=ExtResource("3_gameover")]
+
+[node name="PauseMenu" parent="." instance=ExtResource("4_pause")]
+
+[node name="TransitionLayer" type="CanvasLayer" parent="."]
+process_mode = 3
+layer = 40
+
+[node name="FadeRect" type="ColorRect" parent="TransitionLayer"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)

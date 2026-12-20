@@ -1,0 +1,17 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://bgu0k3im56q3c"]
+
+[ext_resource type="Texture2D" uid="uid://b0dfa87or5pqs" path="res://assets/textures/asphalt/Asphalt012_2K-JPG_Color.jpg" id="1_col"]
+[ext_resource type="Texture2D" uid="uid://sd6lvswutcfo" path="res://assets/textures/asphalt/Asphalt012_2K-JPG_NormalGL.jpg" id="2_nrm"]
+[ext_resource type="Texture2D" uid="uid://b6scehcfy2b4u" path="res://assets/textures/asphalt/Asphalt012_2K-JPG_Roughness.jpg" id="3_rgh"]
+
+[resource]
+albedo_color = Color(0.8, 0.84, 0.9, 1)
+albedo_texture = ExtResource("1_col")
+roughness = 0.78
+roughness_texture = ExtResource("3_rgh")
+normal_enabled = true
+normal_scale = 1.15
+normal_texture = ExtResource("2_nrm")
+uv1_scale = Vector3(0.22, 0.22, 0.22)
+uv1_triplanar = true
+uv1_world_triplanar = true
