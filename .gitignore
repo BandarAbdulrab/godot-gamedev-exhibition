@@ -1,0 +1,17 @@
+# Godot 4+ caches & imports
+**/.godot/
+.godot/
+
+# Exported builds & binaries (distribute via GitHub Releases)
+**/builds/
+**/android/
+*.exe
+*.pck
+*.apk
+*.apk.idsig
+
+# Local temporary / OS files
+.DS_Store
+Thumbs.db
+*.tmp
+*.log
